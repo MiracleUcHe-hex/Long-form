@@ -1,0 +1,67 @@
+<!DOCTYPE html><meta charset="utf8"><style>
+@font-face{font-family:M;src:url(manrope.woff2);font-weight:200 800}
+*{box-sizing:border-box;margin:0}body{width:1920px;height:1080px;overflow:hidden;background:#06231f;font-family:M;color:#f6efe0}
+.s,.a{position:absolute}.s{inset:0}.card{background:#f6efe0;color:#10231f;border-radius:32px;box-shadow:0 40px 90px #0008}
+h1{font-size:120px;font-weight:800;letter-spacing:-4px;line-height:1.05}
+.c{left:0;width:1920px;text-align:center}b{color:#ff6b4a}
+</style><body>
+<div class=s id=bg></div>
+<div class=s id=s1><h1 class="a c" id=q style="top:270px">What are we making today?</h1>
+<div class="a card" id=box style="left:360px;top:500px;width:1200px;height:190px;padding:62px 56px;font-size:46px;font-weight:600"><span id=ty></span><span id=cur style="color:#ff6b4a">|</span>
+<div class=a id=btn style="right:36px;top:45px;width:100px;height:100px;border-radius:50px;background:#ff6b4a"><svg viewBox="0 0 100 100"><path d="M50 72V30M31 48L50 29L69 48" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div></div>
+<div class=s id=s2><div class=a id=fr style="left:160px;top:90px;width:1600px;height:900px;border-radius:32px;overflow:hidden;background:#0a1114;box-shadow:0 40px 120px #000a"><svg id=map width=1600 height=900 viewBox="0 0 1600 900"></svg>
+<div class=s style="background:radial-gradient(transparent 45%,#000b)"></div><h1 class=a id=ti style="right:70px;bottom:60px;font-size:96px">Follow the <b>money.</b></h1></div></div>
+<div class=s id=s3><h1 class="a c" id=h3 style="top:150px">Only <b>3</b> steps</h1><div id=cs></div></div>
+<div class=s id=s4><div class=a id=ph style="left:240px;top:90px;width:440px;height:900px;border-radius:62px;background:#fffaf0;border:14px solid #0b0f0e;overflow:hidden;color:#10231f"><div id=sc style="padding:50px 28px;font-size:23px;line-height:1.5;font-weight:500"></div></div>
+<div class="a card" id=zm style="left:800px;top:300px;width:940px;padding:64px;font-size:54px;font-weight:700;line-height:1.6"><div style="font-size:28px;color:#6b7b72;margin-bottom:20px">Opening line</div><span id=hl></span></div></div>
+<div class=s id=s5><svg class=a id=wv style="left:260px;top:240px" width=1400 height=260></svg><div id=tl></div><h1 class="a c" id=dn style="top:800px;font-size:92px">Script in. <b>Video out.</b></h1></div>
+<script src=map.js></script><script>
+const $=i=>document.getElementById(i),cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const E=(t,s,d=.6)=>1-Math.pow(1-cl((t-s)/d),4);
+const B=(t,s,d=.7)=>{const x=cl((t-s)/d);return x==0?0:x==1?1:1+Math.pow(2,-10*x)*Math.sin((x*10-.75)*2.094)};
+const io=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const st=(e,o,tr='')=>{e.style.opacity=o;e.style.transform=tr};
+const P='Make me a Netflix-style documentary';
+let m='';for(const l of MAP.land)m+=`<path d="${l.d}" fill="${['Nigeria','United Arab Emirates','United Kingdom'].includes(l.n)?'#7a2f22':'#1d2b2e'}" stroke="#46595b" stroke-width="1"/>`;
+const {Lagos:L,Dubai:D,London:N}=MAP.pts,arc=(a,b)=>`M${a}Q${(a[0]+b[0])/2} ${Math.min(a[1],b[1])-90} ${b}`;
+m+=`<path class=r d="${arc(L,D)}"/><path class=r d="${arc(D,N)}"/>`;
+for(const [k,p] of Object.entries(MAP.pts))m+=`<g class=p data-x=${p[0]} data-y=${p[1]}><circle r=30 fill="#ff6b4a44"/><circle r=10 fill="#ff6b4a"/><text x=26 y=-22 fill="#f6efe0" font-size=34 font-weight=800>${k}</text></g>`;
+$('map').innerHTML=`<g id=cam>${m}</g>`;
+const R=[...document.querySelectorAll('.r')];R.forEach(r=>{r.setAttribute('fill','none');r.setAttribute('stroke','#ff6b4a');r.setAttribute('stroke-width',6);r.setAttribute('stroke-linecap','round');r.L=r.getTotalLength();r.style.strokeDasharray=r.L});
+const G=[...document.querySelectorAll('.p')];
+const ic=['<path d="M25 20h50M25 40h50M25 60h50M25 80h28"/>','<path d="M15 42v16M32 28v44M50 14v72M68 28v44M85 42v16"/>','<path d="M30 18L80 50L30 82Z"/>'];
+$('cs').innerHTML=['Script','Voice','Video'].map((n,i)=>`<div class="a card k" style="left:${250+i*490}px;top:410px;width:440px;height:430px;padding:50px"><svg width=130 height=130 viewBox="0 0 100 100" fill=none stroke="#ff6b4a" stroke-width=9 stroke-linecap=round stroke-linejoin=round>${ic[i]}</svg><div style="font-size:72px;font-weight:800;margin-top:90px;letter-spacing:-2px">${n}</div></div>`).join('');
+const K=[...document.querySelectorAll('.k')];
+const line='One phone call moved the money across three countries.'.split(' ');
+$('sc').innerHTML='<div style="background:#dfe9dc;border-radius:22px;padding:18px;margin-bottom:26px">Write a 60 second documentary script.</div>'+['<b>Opening line</b>','<span id=src>'+line.join(' ')+'</span>','<b>Scene 1: Lagos</b>','A quiet office. One light still on. A file nobody was supposed to open.','<b>Scene 2: Dubai</b>','The account was opened on a Tuesday. By Friday it was empty.','<b>Scene 3: London</b>','And the name on the paperwork belonged to someone who did not exist.','<b>Final line</b>','So who made the call?'].map(x=>`<p style="margin-bottom:18px">${x}</p>`).join('');
+$('hl').innerHTML=line.map(w=>`<span class=w style="padding:2px 7px;border-radius:8px">${w}</span>`).join(' ');
+const Ws=[...document.querySelectorAll('.w')];
+let b='';for(let i=0;i<70;i++)b+=`<rect class=b x=${i*20} width=10 rx=5 fill="#ff6b4a"/>`;$('wv').innerHTML=b;const Bs=[...document.querySelectorAll('.b')];
+$('tl').innerHTML=[0,1,2,3].map(i=>`<div class="a v" style="left:${260+i*355}px;top:560px;width:335px;height:170px;border-radius:20px;overflow:hidden;background:#0a1114"><svg width=335 height=170 viewBox="${[[L[0]-170,L[1]-110],[D[0]-170,D[1]-90],[N[0]-170,N[1]-85],[400,150]][i].join(' ')} ${i==3?'800 406':'335 170'}">${$('cam').innerHTML.replace(/stroke-dasharray[^"]*/g,'')}</svg></div>`).join('')+'<div class=a id=hd style="top:225px;width:6px;height:530px;background:#f6efe0;border-radius:3px"></div>';
+document.querySelectorAll('.v .p').forEach(g=>g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y})`));
+const V=[...document.querySelectorAll('.v')];
+window.render=t=>{
+ $('bg').style.background=`radial-gradient(1300px 800px at ${50+22*Math.sin(t*.5)}% ${108+6*Math.cos(t*.7)}%,#1f7a62,transparent 70%)`;
+ const T=[[0,3.6],[3.4,8.1],[7.9,11.1],[10.9,16.1],[15.9,20.5]];
+ T.forEach(([a,z],i)=>{const e=$('s'+(i+1)),out=i==4?0:cl((t-(z-.25))/.25);e.style.display=t>=a&&t<z?'':'none';if(i)st(e,1-out,`scale(${1+out*.08})`)});
+ st($('q'),E(t,.1),`translateY(${60*(1-E(t,.1))}px)`);
+ const z=io(cl((t-3)/.6));st($('box'),E(t,.4)*(1-cl((t-3.3)/.25)),`translateY(${90*(1-E(t,.4))}px) scale(${1+z*1.2})`);$('q').style.opacity=E(t,.1)*(1-z);
+ $('ty').textContent=P.slice(0,Math.floor(cl((t-.9)/1.5)*P.length));$('cur').style.opacity=(t*2%1)<.6?1:0;
+ $('btn').style.transform=`scale(${1-.22*Math.sin(cl((t-2.7)/.25)*Math.PI)})`;
+ const f=E(t,3.4,.8);st($('fr'),f,`scale(${.7+.3*f})`);
+ const c=io(cl((t-3.7)/3.4)),s=1.9-1.15*c,fx=L[0]+(800-L[0])*c,fy=L[1]+((L[1]+N[1])/2-L[1])*c;$('cam').setAttribute('transform',`translate(800 450) scale(${s}) translate(${-fx} ${-fy})`);
+ R.forEach((r,i)=>r.style.strokeDashoffset=r.L*(1-io(cl((t-4.5-i*1.1)/1.1))));
+ G.forEach((g,i)=>g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y}) scale(${B(t,[4.1,5.5,6.6][i])/s*1.1})`));
+ st($('ti'),E(t,5),`translateY(${70*(1-E(t,5))}px)`);
+ st($('h3'),E(t,8),`translateY(${60*(1-E(t,8))}px)`);
+ K.forEach((k,i)=>{const p=B(t,8.35+i*.45);st(k,cl(p*2),`translateY(${160*(1-p)}px) rotate(${(1-p)*(i-1)*9}deg)`)});
+ const p=E(t,11,.8);st($('ph'),p,`translateY(${500*(1-p)}px)`);$('sc').style.transform=`translateY(${-190*io(cl((t-14)/1.6))}px)`;
+ $('src').style.background=t>11.9?'#ffc2b0':'';
+ const q=B(t,12);st($('zm'),cl(q*2),`translateX(${-260*(1-q)}px) scale(${.6+.4*q})`);
+ Ws.forEach((w,i)=>{const o=E(t,12.6+i*.26,.25);w.style.background=`rgba(255,107,74,${.42*o})`});
+ const pr=cl((t-16.6)/2.2);
+ Bs.forEach((r,i)=>{const h=(30+200*Math.abs(Math.sin(i*.9)*Math.cos(i*.37+1)))*E(t,16+i*.008,.5)*(1+.12*Math.sin(t*9+i));r.setAttribute('height',h);r.setAttribute('y',130-h/2);r.setAttribute('opacity',i/70<pr?1:.35)});
+ V.forEach((v,i)=>{const o=B(t,16.6+i*.55);st(v,cl(o*2),`scale(${.6+.4*o})`)});
+ $('hd').style.left=260+1400*pr+'px';$('hd').style.opacity=cl((t-16.3)*4);
+ st($('dn'),E(t,18.6),`translateY(${60*(1-E(t,18.6))}px)`);
+};</script>
