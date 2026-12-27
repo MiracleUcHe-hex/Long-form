@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/* Neutral by default: colour is reserved for status, so it always means something. */
+:root {
+  color-scheme: dark;
+  --background: #09090a;
+  --surface: #101012;
+  --raised: #18181b;
+  --border: #232327;
+  --border-strong: #37373d;
+  --foreground: #f4f4f5;
+  --muted: #a1a1aa;
+  --subtle: #8a8a94;
+  --primary: #f4f4f5;
+  --primary-foreground: #09090a;
+  --ok: #4ade80;
+  --info: #7db7ff;
+  --warn: #fbbf24;
+  --bad: #f87171;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ok: var(--ok);
+  --color-info: var(--info);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
+  :focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+  button:not(:disabled), [role="button"], summary, select { cursor: pointer; }
+  h1, h2, h3 { text-wrap: balance; }
+  /* iOS Safari zooms the page when a focused field is smaller than 16px. */
+  @media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+}

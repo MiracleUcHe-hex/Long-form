@@ -1,0 +1,1 @@
+-- Intentionally empty: the app needs no sample data. Default plans ship in the migrations.
