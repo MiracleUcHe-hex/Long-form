@@ -65,7 +65,7 @@ export default async function Release({ params }: PageProps<"/org/[orgId]/distri
                 ["Bundle identifier", record.applications.bundle_identifier],
                 ["Delivered to Apple", formatDate(record.delivered_at, true)], ["Last confirmed by Apple", formatDate(record.apple_confirmed_at, true)],
                 ["Apple’s status", record.apple_state && <code key="s" className="font-mono text-xs">{record.apple_state}</code>], ["Released", formatDate(record.release_date)],
-                ...(record.method === "custom_app" ? [["Receiving organization", record.recipient_name], ["Their Organization ID", record.recipient_abm_id]] as [string, ReactNode][] : []),
+                ...(record.method === "custom_app" && !manage ? [["Receiving organization", record.recipient_name], ["Their Organization ID", record.recipient_abm_id]] as [string, ReactNode][] : []),
               ]} />
               {manage ? <div className="border-t pt-5"><ReleaseDetailsForm orgId={orgId} record={record} /></div> : record.notes && <p className="whitespace-pre-wrap border-t pt-5 text-sm">{record.notes}</p>}
             </CardBody>

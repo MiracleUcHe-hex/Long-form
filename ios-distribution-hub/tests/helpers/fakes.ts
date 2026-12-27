@@ -116,7 +116,7 @@ export async function startFakePaystack() {
   interface Sub { subscription_code: string; email_token: string; status: string; next_payment_date: string; plan: { plan_code: string }; customer: { id: number; customer_code: string } }
   const transactions = new Map<string, Tx>();
   const subscriptions = new Map<string, Sub>();
-  let next = 1000;
+  let next = Date.now(); // unique across runs: earlier subscriptions stay in the database
   return listen(async (req, res, url) => {
     const body = await read(req);
     const json = body.length ? JSON.parse(body.toString()) : {};

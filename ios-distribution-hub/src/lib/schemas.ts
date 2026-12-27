@@ -2,7 +2,8 @@ import { z } from "zod";
 import { PERMISSION_VALUES } from "@/lib/permissions";
 
 // Shared by API routes (authoritative) and forms (early feedback).
-const optional = (max: number) => z.string().trim().max(max).transform((v) => v || null).nullable().default(null);
+const blankToNull = (max: number) => z.string().trim().max(max).transform((v) => v || null).nullable();
+const optional = (max: number) => blankToNull(max).default(null);
 
 export const email = z.email("Enter a valid email address.").max(254).transform((v) => v.toLowerCase());
 export const password = z.string().min(10, "Use at least 10 characters.").max(72, "Use at most 72 characters.");
@@ -53,9 +54,10 @@ export const releaseSchema = z.object({
 }).refine((v) => v.method !== "custom_app" || v.recipient_name, { path: ["recipient_name"], message: "Enter the organization that will receive the app." });
 
 export const releaseUpdateSchema = z.object({
-  notes: optional(4000).optional(),
-  recipient_name: optional(200).optional(),
-  recipient_abm_id: optional(40).optional(),
+  // No defaults here: an omitted field must stay as it is.
+  notes: blankToNull(4000).optional(),
+  recipient_name: blankToNull(200).optional(),
+  recipient_abm_id: blankToNull(40).optional(),
   app_version_id: z.uuid().optional(),
 });
 

@@ -30,7 +30,7 @@ export default async function AdminOverview() {
       <div className="space-y-6">
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3">
           {figures.map(([label, value, href, attention]) => (
-            <Link key={label} href={href} className="bg-surface px-4 py-4 hover:bg-raised sm:px-5"><dt className="text-sm text-muted">{label}</dt><dd className={cn("mt-1 text-xl font-semibold tabular-nums", attention && "text-warn")}>{value}</dd></Link>
+            <Link key={label} href={href} className="bg-surface px-4 py-4 last:col-span-2 hover:bg-raised sm:px-5 sm:last:col-span-1"><dt className="text-sm text-muted">{label}</dt><dd className={cn("mt-1 text-xl font-semibold tabular-nums", attention && "text-warn")}>{value}</dd></Link>
           ))}
         </dl>
         <Card>

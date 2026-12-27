@@ -20,6 +20,10 @@ export const DELETE = route({ access: "org", permission: "distribution.manage" }
   const { db, org, params } = ctx;
   const [row] = must(await db.from("distribution_records").delete().eq("id", params.recordId).eq("organization_id", org.id)
     .in("status", ["draft", "ready_for_submission", "failed"]).is("delivered_at", null).is("apple_confirmed_at", null).select("id"));
-  if (!row) throw new ApiError(409, "RELEASE_LOCKED", "This release has a history with Apple and cannot be deleted.");
+  if (!row) {
+    const { data: exists } = await db.from("distribution_records").select("id").eq("id", params.recordId).eq("organization_id", org.id).maybeSingle();
+    if (!exists) throw notFound("Release");
+    throw new ApiError(409, "RELEASE_LOCKED", "This release has a history with Apple and cannot be deleted.");
+  }
   await audit(ctx, "distribution.deleted", "distribution_record", params.recordId);
 });

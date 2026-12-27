@@ -74,13 +74,20 @@ begin
   return v_org;
 end $$;
 
+-- The service role cannot read auth.users, so this one fact is exposed to it.
+create function private.is_email_confirmed(p_user uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from auth.users where id = p_user and email_confirmed_at is not null)
+$$;
+revoke all on function private.is_email_confirmed(uuid) from public;
+grant execute on function private.is_email_confirmed(uuid) to service_role;
+
 create function public.accept_invitation(p_invitation uuid, p_user uuid) returns uuid
 language plpgsql set search_path = '' as $$
 declare v_inv public.organization_invitations; v_profile public.profiles; v_max int;
 begin
   select * into v_inv from public.organization_invitations where id = p_invitation for update;
-  select p.* into v_profile from public.profiles p join auth.users u on u.id = p.id
-    where p.id = p_user and u.email_confirmed_at is not null;
+  select * into v_profile from public.profiles where id = p_user and private.is_email_confirmed(p_user);
   -- The same answer for "missing" and "someone else's", so invitation IDs reveal nothing.
   if v_inv.id is null or v_profile.id is null or v_inv.email <> lower(v_profile.email) then
     raise exception 'This invitation was not found for your account.' using hint = 'NOT_FOUND';

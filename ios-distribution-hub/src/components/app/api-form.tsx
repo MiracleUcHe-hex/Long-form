@@ -52,7 +52,8 @@ export function ApiForm<T = unknown>({ action, method = "POST", children, submit
 
   const fields = error?.fields ?? {};
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
+    // method="post": if someone submits before hydration, passwords must not end up in the URL.
+    <form method="post" onSubmit={onSubmit} noValidate className="space-y-4">
       <Errors value={fields}>{children}</Errors>
       {error && Object.keys(fields).length === 0 && <p role="alert" className="text-sm text-bad">{error.message}</p>}
       <Button type="submit" disabled={busy || disabled} variant={destructive ? "destructive" : "default"} className={fullWidth ? "w-full" : undefined}>

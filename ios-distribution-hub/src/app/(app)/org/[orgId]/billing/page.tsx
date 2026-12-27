@@ -57,7 +57,7 @@ export default async function Billing({ params, searchParams }: PageProps<"/org/
               <tr key={p.id}>
                 <Td className="font-medium">{p.name}</Td>
                 <Td className="whitespace-nowrap tabular-nums">{p.price_minor ? `${formatMoney(p.price_minor, p.currency)} / ${p.billing_interval === "monthly" ? "month" : "year"}` : "Free"}</Td>
-                <Td className="min-w-52 text-muted">{p.max_applications} apps, {p.max_members} members, {formatBytes(p.max_storage_bytes)}</Td>
+                <Td className="min-w-52 text-muted">{p.max_applications} {p.max_applications === 1 ? "app" : "apps"}, {p.max_members} {p.max_members === 1 ? "member" : "members"}, {formatBytes(p.max_storage_bytes)}</Td>
                 <Td className="text-right">{p.id === active.id ? <span className="text-muted">Current plan</span> : p.price_minor > 0 && (configured && p.paystack_plan_code ? <CheckoutButton orgId={orgId} planId={p.id}>{`Switch to ${p.name}`}</CheckoutButton> : <span className="text-muted">Not available yet</span>)}</Td>
               </tr>
             ))}</tbody>
