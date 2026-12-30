@@ -1,20 +1,12 @@
 import * as THREE from 'three';
 import {K, toonMaterial} from './toon';
-import {cap, ell, F, meshSDF, single, smin, Tube, V} from './geo';
+import {Batch, cap, ell, F, meshSDF, nextId, single, smin, Tube, V} from './geo';
+import {BodyState, FX, Gait, GRIP, HAND, HandPose, handShape, robeShape, shoeSDF, STILL} from './body';
 
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const cache = new Map<string, THREE.BufferGeometry>();
 const once = (k: string, f: () => THREE.BufferGeometry) => {if (!cache.has(k)) cache.set(k, f()); return cache.get(k)!;};
 
-const robeSDF = (fat: number, grow = 0): F => (x, y, z) => {
-  const h = Math.min(1, Math.max(0, (1.42 - y) / 1.34)), a = Math.atan2(x, z);
-  const rx = fat * (0.165 + 0.02 * Math.sin(h * 3.1) + 0.13 * h * h) + grow, rz = rx * (0.74 + 0.16 * h);
-  const fold = (Math.sin(a * 7 + 1) * 0.014 + Math.sin(a * 12 + 2) * 0.007) * h * h;
-  const body = Math.max((Math.hypot(x / rx, z / rz) - 1) * rz - fold, y - 1.40);
-  const sh = cap([Math.sign(x || 1) * 0.15 * fat, 1.345, 0], [0, 1.44, -0.005], 0.078 + grow, 0.085 + grow)(x, y, z);
-  const k = 0.12, hh = Math.max(k - Math.abs(body - sh), 0) / k;
-  return Math.max(Math.min(body, sh) - hh * hh * k * 0.25, 0.09 + 0.012 * Math.sin(a * 7) - y);
-};
 const headSDF = smin(0.05,
   ell([0, 0.035, -0.012], [0.112, 0.135, 0.128]), ell([0, -0.055, 0.022], [0.082, 0.085, 0.085]),
   cap([0, -0.2, -0.03], [0, -0.05, -0.02], 0.058));
@@ -34,18 +26,6 @@ const hoodSDF: F = (x, y, z) => {
   const o = smin(0.09, ell([0, 0.05, -0.03], [0.155, 0.19, 0.165]), cap([0, 0.17, -0.08], [0, 0.2, -0.17], 0.07, 0.03), cap([0, -0.22, -0.02], [0, -0.1, -0.02], 0.2, 0.13));
   return Math.max(o(x, y, z), -ell([0, 0.0, 0.13], [0.098, 0.135, 0.13])(x, y, z));
 };
-/** right hand: wrist at origin, fingers along +y, palm toward +z. curl 0..1 */
-const handSDF = (curl: number): F => {
-  const fs: F[] = [ell([0, 0.045, 0], [0.036, 0.046, 0.019]), cap([0, -0.03, 0], [0, 0.02, 0], 0.024, 0.026)];
-  for (let i = 0; i < 4; i++) {
-    const x = -0.027 + i * 0.018, L = [0.032, 0.038, 0.035, 0.026][i], b = 0.082 - Math.abs(i - 1.3) * 0.005, a1 = curl * 1.3 + 0.12, a2 = curl * 2.7 + 0.25, sp = (i - 1.5) * 0.1 * (1 - curl);
-    const p1: V = [x + sp * L, b + Math.cos(a1) * L, Math.sin(a1) * L], p2: V = [p1[0] + sp * L, p1[1] + Math.cos(a2) * L * 0.9, p1[2] + Math.sin(a2) * L * 0.9];
-    fs.push(cap([x, b - 0.01, 0], p1, 0.0105, 0.0098), cap(p1, p2, 0.0098, 0.0082));
-  }
-  fs.push(cap([-0.028, 0.02, 0.004], [-0.058, 0.052, 0.018], 0.014, 0.0115), cap([-0.058, 0.052, 0.018], [-0.062 + curl * 0.03, 0.084, 0.026 + curl * 0.02], 0.0115, 0.0095));
-  return smin(0.009, ...fs);
-};
-
 export type Face = {gazeX: number; gazeY: number; blink: number; mouth: number; brow: number; smile: number};
 const css = (c: string) => c;
 
@@ -83,23 +63,25 @@ function drawBeard(g: CanvasRenderingContext2D, col: string, dark: string, f: Fa
   g.strokeStyle = '#3a1626'; g.lineWidth = 7; g.stroke(m); g.strokeStyle = '#b5544a'; g.lineWidth = 11; g.beginPath(); g.moveTo(X(0) - w * 0.6, cy + o * 0.75 + 8); g.quadraticCurveTo(X(0), cy + o * 1.15 + 14, X(0) + w * 0.6, cy + o * 0.75 + 8); g.stroke();
 }
 
-export type Look = {robe: string; tunic: string; sash: string; skin: string; beard?: string; beardDark?: string; turban?: string; turban2?: string; hood?: string; open?: boolean; fat?: number; detail?: number; glint?: boolean};
-export type Pose = {lh: THREE.Vector3; rh: THREE.Vector3; lDir?: THREE.Vector3; rDir?: THREE.Vector3; lPalm?: THREE.Vector3; rPalm?: THREE.Vector3; head?: [number, number, number]; lean?: number; twist?: number; face?: Face};
+export type Look = {robe: string; tunic: string; sash: string; skin: string; palm?: string; beard?: string; beardDark?: string; turban?: string; turban2?: string; hood?: string; open?: boolean; fat?: number; detail?: number; glint?: boolean};
+export type Pose = {lh: THREE.Vector3; rh: THREE.Vector3; lDir?: THREE.Vector3; rDir?: THREE.Vector3; lPalm?: THREE.Vector3; rPalm?: THREE.Vector3; lHand?: HandPose; rHand?: HandPose; head?: [number, number, number]; lean?: number; twist?: number; gait?: Gait; face?: Face};
 export const FACE: Face = {gazeX: 0, gazeY: 0, blink: 0, mouth: 0, brow: 0, smile: 0};
+const HS = 1.12;
+const basis = (dir: THREE.Vector3, palm: THREE.Vector3) => {const y = dir.clone().normalize(), z = palm.clone().addScaledVector(y, -palm.dot(y)).normalize(); return new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z);};
+/** wrist position that puts a rod at `at` inside the closed hand */
+export const wristFor = (at: THREE.Vector3, dir: THREE.Vector3, palm: THREE.Vector3) => at.clone().sub(GRIP.clone().multiplyScalar(HS).applyMatrix4(basis(dir, palm)));
+
+export const markTracked = (o: THREE.Object3D) => o.traverse((m) => {const t = (m as THREE.Mesh).geometry?.attributes.aTag as THREE.BufferAttribute | undefined; if (t && t.getY(0) < 1) {for (let i = 0; i < t.count; i++) t.setY(i, t.getY(i) + 1); t.needsUpdate = true;}});
 
 export class Person {
-  g = new THREE.Group(); up = new THREE.Group(); head = new THREE.Group(); arms: Tube[]; cuffs: Tube[]; hands: THREE.Mesh[]; fc?: [CanvasRenderingContext2D, CanvasRenderingContext2D, THREE.CanvasTexture, THREE.CanvasTexture];
-  constructor(mat: THREE.Material, public look: Look, curl: [number, number] = [0.1, 0.1]) {
-    const d = look.detail ?? 1, fat = look.fat ?? 1, res = d > 1 ? 0.017 : 0.028, tag = `${res}`;
-    const robe = once('robe' + fat + tag, () => {
-      const g = meshSDF(robeSDF(fat), [-0.45, 0.02, -0.4], [0.45, 1.55, 0.4], res); const u = new Float32Array((g.attributes.position.count) * 2).fill(1); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); return g;
-    });
-    const rg = look.open === false ? (() => {const c = robe.clone(); c.deleteAttribute('uv'); return c;})() : robe;
-    this.up.add(single(rg, mat, K.cloth, look.robe, look.tunic));
-    this.up.add(single(once('sash' + fat + tag, () => meshSDF((x, y, z) => Math.max(robeSDF(fat, 0.014)(x, y, z), Math.abs(y - 0.95 - Math.sin(x * 9) * 0.008) - 0.05), [-0.36, 0.85, -0.3], [0.36, 1.05, 0.3], 0.018)), mat, K.cloth, look.sash));
-    for (const s of [-1, 1]) this.g.add(single(once('foot' + s, () => meshSDF(smin(0.03, ell([s * 0.1, 0.045, 0.12], [0.05, 0.045, 0.11]), cap([s * 0.1, 0.04, 0.02], [s * 0.1, 0.2, 0], 0.045)), [-0.22, -0.02, -0.08], [0.22, 0.25, 0.28], 0.015)), mat, K.plain, '#6b3524'));
+  g = new THREE.Group(); up = new THREE.Group(); head = new THREE.Group(); arms: Tube[]; cuffs: Tube[]; hands: THREE.Mesh[]; robe: THREE.Mesh; sash: THREE.Mesh; feet: THREE.Mesh[];
+  /** set when the camera travels with this figure, so motion blur leaves it sharp */
+  tracked = false; ids = Array.from({length: 4}, nextId); keys: string[] = ['', '', '']; fc?: [CanvasRenderingContext2D, CanvasRenderingContext2D, THREE.CanvasTexture, THREE.CanvasTexture];
+  constructor(mat: THREE.Material, public look: Look) {
+    const d = look.detail ?? 1, blank = () => {const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m;};
+    this.robe = blank(); this.sash = blank(); this.hands = [blank(), blank()]; this.up.matrixAutoUpdate = false;
+    this.feet = [0, 1].map(() => single(once('shoe', () => meshSDF(shoeSDF, [-0.07, -0.02, -0.08], [0.07, 0.27, 0.22], 0.011)), mat, K.plain, '#6b3524')); this.g.add(this.robe, this.sash, ...this.feet);
     this.arms = [0, 1].map(() => new Tube(mat, K.cloth, look.robe)); this.cuffs = [0, 1].map(() => new Tube(mat, K.cloth, look.tunic));
-    this.hands = [0, 1].map((i) => {const g = once('hand' + curl[i] + (d > 1), () => meshSDF(handSDF(curl[i]), [-0.09, -0.06, -0.05], [0.07, 0.19, 0.12], d > 1 ? 0.0055 : 0.01)).clone(); if (i === 1) {g.scale(-1, 1, 1); const ix = g.index!; for (let k = 0; k < ix.count; k += 3) {const a = ix.getX(k); ix.setX(k, ix.getX(k + 1)); ix.setX(k + 1, a);}} return single(g, mat, K.plain, look.skin);});
     this.up.add(...this.arms.map((a) => a.mesh), ...this.cuffs.map((a) => a.mesh), ...this.hands);
     const hr = d > 1 ? 0.0065 : 0.013; let hm = mat, bm = mat;
     if (d > 1 && !look.hood) {
@@ -113,17 +95,40 @@ export class Person {
     if (look.hood) this.head.add(single(once('hood', () => meshSDF(hoodSDF, [-0.26, -0.46, -0.28], [0.26, 0.28, 0.22], 0.013)), mat, K.cloth, look.hood));
     this.up.add(this.head); this.g.add(this.up);
   }
-  pose(p: Pose) {
-    this.up.rotation.set(p.lean ?? 0, p.twist ?? 0, 0); const fat = this.look.fat ?? 1;
-    this.head.rotation.set(...(p.head ?? [0, 0, 0]), 'YXZ');
+  private swap(m: THREE.Mesh, geo: THREE.BufferGeometry, kind: number, c: string, c2: string, id: number) {m.geometry.dispose(); m.geometry = new Batch().add(geo, null, kind, c, c2, id).mesh(m.material as THREE.Material).geometry;}
+  private dress(st: BodyState) {
+    const key = JSON.stringify(st, (_, v) => (typeof v === 'number' ? Math.round(v * 2000) : v)); if (key === this.keys[2]) return; this.keys[2] = key;
+    const hi = (this.look.detail ?? 1) > 1, L = this.look;
+    const cloth = (m: THREE.Mesh, grow: number, lo: V, hiB: V, res: number, col: string, open: boolean, id: number) => {
+      const {f, centre} = robeShape(st, grow), sf: F = grow ? (x, y, z) => Math.max(f(x, y, z), Math.abs(y - st.g.bob - 0.95 - Math.sin(x * 9) * 0.008) - 0.05) : f, g = meshSDF(sf, lo, hiB, res), n = g.attributes.position.count;
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(open ? 1 : 0), 2)); this.swap(m, g, K.cloth, col, L.tunic, id);
+      const A = m.geometry.attributes.aLoc as THREE.BufferAttribute; for (let i = 0; i < n; i++) {const c = centre(A.getY(i)); A.setX(i, A.getX(i) - c[0]); A.setZ(i, A.getZ(i) - c[1]);}
+    };
+    cloth(this.robe, 0, [-0.42, 0.06, -0.62], [0.42, 1.56, 0.62], hi ? 0.017 : 0.028, L.robe, L.open !== false, this.ids[0]);
+    cloth(this.sash, 0.014, [-0.36, 0.82, -0.34], [0.36, 1.06, 0.34], 0.018, L.sash, false, this.ids[1]);
+  }
+  private finger(i: number, p: HandPose) {
+    const key = JSON.stringify(p, (_, v) => (typeof v === 'number' ? Math.round(v * 200) : v)); if (key === this.keys[i]) return; this.keys[i] = key;
+    const {f, nails} = handShape(p), hi = (this.look.detail ?? 1) > 1, g = meshSDF(f, [-0.105, -0.075, -0.045], [0.07, 0.215, 0.115], hi ? 0.0042 : 0.0085); this.swap(this.hands[i], g, K.hand, this.look.skin, this.look.palm ?? this.look.skin, this.ids[2 + i]);
+    const G = this.hands[i].geometry, P = G.attributes.position as THREE.BufferAttribute, N = G.attributes.normal as THREE.BufferAttribute, C = G.attributes.aCol as THREE.BufferAttribute, nail = new THREE.Color(this.look.skin).lerp(new THREE.Color('#ffe3c8'), 0.5);
+    for (let k = 0; k < P.count; k++) for (const q of nails) if (Math.hypot(P.getX(k) - q.p[0], P.getY(k) - q.p[1], P.getZ(k) - q.p[2]) < 0.0085 && N.getX(k) * q.n[0] + N.getY(k) * q.n[1] + N.getZ(k) * q.n[2] > 0.5) C.setXYZ(k, nail.r, nail.g, nail.b);
+    if (i === 1) { // mirror for the right hand; painted coordinates stay in left-hand space
+      for (let k = 0; k < P.count; k++) {P.setX(k, -P.getX(k)); N.setX(k, -N.getX(k));} const ix = G.index!; for (let k = 0; k < ix.count; k += 3) {const a = ix.getX(k); ix.setX(k, ix.getX(k + 1)); ix.setX(k + 1, a);}
+    }
+  }
+  pose(p: Pose) {this.move(p); if (this.tracked) markTracked(this.g);}
+  private move(p: Pose) {
+    const G = p.gait ?? STILL, fat = this.look.fat ?? 1, lean = p.lean ?? 0, twist = (p.twist ?? 0) + G.twist; this.dress({g: G, lean, twist, fat});
+    this.up.matrix.makeTranslation(G.sway * 0.6, 0.9 + G.bob, 0).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, twist, -G.roll, 'XZY'))).multiply(new THREE.Matrix4().makeTranslation(0, -0.9, 0)); this.up.matrixWorldNeedsUpdate = true;
+    this.feet.forEach((m, i) => {const f = G.feet[i], pz = f.pitch > 0 ? 0.115 : -0.05, c = Math.cos(f.pitch), s = Math.sin(f.pitch); m.rotation.x = f.pitch; m.position.set((i ? -1 : 1) * FX, f.lift + pz * s, f.z + pz - pz * c);});
+    const hd = p.head ?? [0, 0, 0]; this.head.rotation.set(hd[0] - lean * 0.6, hd[1] - G.twist * 0.8, hd[2] + G.roll * 0.7, 'YXZ');
     [p.lh, p.rh].forEach((w, i) => {
-      const s = i ? -1 : 1, S = v3(s * 0.16 * fat, 1.35, 0), d = w.clone().sub(S), L = Math.min(d.length(), 0.545); d.setLength(L);
-      const W = S.clone().add(d), h = Math.sqrt(Math.max(0.0004, 0.29 ** 2 - (L / 2) ** 2)), pole = v3(s * 0.42, -0.9, -0.3), u = d.clone().normalize(); pole.addScaledVector(u, -pole.dot(u)).normalize();
+      const s = i ? -1 : 1, S = v3(s * 0.16 * fat, 1.35, 0), d = w.clone().sub(S), L = Math.min(d.length(), 0.575); d.setLength(L);
+      const W = S.clone().add(d), h = Math.sqrt(Math.max(0.0004, 0.29 ** 2 - (L / 2) ** 2)), pole = v3(s * 0.42, -0.9, -0.3), u = d.clone().normalize(); if (Math.abs(u.y) > 0.8) pole.set(s * 0.5, 0, -0.9); pole.addScaledVector(u, -pole.dot(u)).normalize();
       const E = S.clone().addScaledVector(d, 0.5).addScaledVector(pole, h), fd = W.clone().sub(E).normalize();
-      this.arms[i].set([S.clone().add(v3(-s * 0.05, 0.0, 0)), S.clone().lerp(E, 0.55), E, E.clone().lerp(W, 0.5), W.clone().addScaledVector(fd, -0.035)], [0.080, 0.076, 0.070, 0.070, 0.084]);
-      this.cuffs[i].set([E.clone().lerp(W, 0.6), W.clone().addScaledVector(fd, -0.03), W.clone().addScaledVector(fd, 0.005)], [0.050, 0.070, 0.050]);
-      const y = ((i ? p.rDir : p.lDir) ?? fd).clone().normalize(), z = ((i ? p.rPalm : p.lPalm) ?? v3(-s, 0, 0.3)).clone(); z.addScaledVector(y, -z.dot(y)).normalize(); const x = new THREE.Vector3().crossVectors(y, z);
-      const H = this.hands[i]; H.position.copy(W).addScaledVector(fd, 0.012); H.scale.setScalar(1.12); H.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+      this.arms[i].set([S.clone().add(v3(-s * 0.05, 0.0, 0)), S.clone().lerp(E, 0.55), E, E.clone().lerp(W, 0.5), W.clone().addScaledVector(fd, -0.045)], [0.080, 0.076, 0.070, 0.070, 0.084]);
+      this.cuffs[i].set([E.clone().lerp(W, 0.6), W.clone().addScaledVector(fd, -0.04), W.clone().addScaledVector(fd, -0.012)], [0.05, 0.060, 0.043]);
+      this.finger(i, (i ? p.rHand : p.lHand) ?? HAND.relaxed); const H = this.hands[i]; H.position.copy(W); H.scale.setScalar(HS); H.quaternion.setFromRotationMatrix(basis((i ? p.rDir : p.lDir) ?? fd, (i ? p.rPalm : p.lPalm) ?? v3(-s, 0, -0.25)));
     });
     if (this.fc) {const f = p.face ?? FACE; drawFace(this.fc[0], this.look.skin, this.look.beard ? '#e9dccb' : '#2a1420', f); drawBeard(this.fc[1], this.look.beard ?? '#2a1420', this.look.beardDark ?? '#8c7f92', f); this.fc[2].needsUpdate = this.fc[3].needsUpdate = true;}
   }

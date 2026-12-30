@@ -1,5 +1,13 @@
 import React from 'react';
 import {Composition} from 'remotion';
 import {Shot} from './Shot';
+import {Move} from './Move';
 import timing from './timing.json';
-export const Root: React.FC = () => <Composition id="Shot" component={Shot} width={1080} height={1920} fps={24} durationInFrames={Math.round(timing.dur * 24)} />;
+import mv from './move.json';
+const size = {width: 1080, height: 1920, fps: 24};
+export const Root: React.FC = () => (
+  <>
+    <Composition id="Shot" component={Shot} {...size} durationInFrames={Math.round(timing.dur * 24)} />
+    <Composition id="Move" component={Move} {...size} durationInFrames={Math.round(mv.dur * 24)} />
+  </>
+);

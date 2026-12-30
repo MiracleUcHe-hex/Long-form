@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 THREE.ColorManagement.enabled = false;
 
-export const K = {plain: 0, adobe: 1, stone: 2, ground: 3, wood: 4, trunk: 5, leaf: 6, cloth: 7, face: 8, window: 9, water: 10, stripes: 11, fire: 12, turban: 13};
+export const K = {plain: 0, adobe: 1, stone: 2, ground: 3, wood: 4, trunk: 5, leaf: 6, cloth: 7, face: 8, window: 9, water: 10, stripes: 11, fire: 12, turban: 13, hand: 14};
 
 export const NOISE = /* glsl */ `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -94,6 +94,9 @@ void main(){
  } else if(k==11){ c=mix(vC,vC2,step(.5,fract(vU.x*6.))); c*=mix(.94,1.,step(.45,n1));
  } else if(k==12){ emit=1.; c=vC;
  } else if(k==13){ float a=atan(vLoc.x,vLoc.z),t=vLoc.y*30.+a*1.1+sin(a*2.)*.5; float f=fract(t); c=mix(vC,vC2,step(.82,f)*step(.4,fract(floor(t)*.5))); c*=mix(.80,1.,smoothstep(.12,.2,f)); c=mix(c,c*.5,1.-smoothstep(.0,.07,f));
+ } else if(k==14){ // hand: paler palm with drawn creases
+  float pf=smoothstep(.15,.3,vLN.z); c=mix(c,vC2,pf); float px=vLoc.x,py=vLoc.y; float on=step(abs(px),.034)*step(.5,vLN.z)*step(vLoc.z,.03);
+  float cr=min(min(abs(py-.078-px*.25+px*px*4.),abs(py-.062+px*.30+px*px*5.)),abs(length(vec2(px+.040,py-.022))-.036)); c=mix(c,c*vec3(.62,.45,.50),on*(1.-smoothstep(.0009,.0017,cr))*step(.004,py));
  } else { c*=mix(.90,1.04,smoothstep(.45,.49,n1)); }
 
  // two hard tones with a brushed edge; shadows tint to plum, never grey
@@ -173,10 +176,10 @@ void main(){
 }`;
 
 const outFrag = /* glsl */ `
-varying vec2 vUv; uniform sampler2D tC,tD; uniform mat4 uIPV,uPrev; uniform vec2 uPx; uniform float uTime,uNight,uBlur;
+varying vec2 vUv; uniform sampler2D tC,tD,tN; uniform vec3 uMove; uniform mat4 uIPV,uPrev; uniform vec2 uPx; uniform float uTime,uNight,uBlur;
 ${NOISE}
 void main(){
- float d=texture2D(tD,vUv).x; vec4 w=uIPV*vec4(vec3(vUv,d)*2.-1.,1.); vec4 p=uPrev*vec4(w.xyz/w.w,1.);
+ float d=texture2D(tD,vUv).x; vec4 w=uIPV*vec4(vec3(vUv,d)*2.-1.,1.); vec4 p=uPrev*vec4(w.xyz/w.w-uMove*step(1.,texture2D(tN,vUv).a)*step(d,.99999),1.);
  vec2 v=(vUv-(p.xy/p.w*.5+.5))*uBlur; float l=length(v); v*=min(1.,.30/max(l,1e-5));
  vec3 c=vec3(0.); if(l<.0025)c=texture2D(tC,vUv).rgb; else {float s=0.; float j=h21(vUv*917.); for(int i=0;i<28;i++){float t=(float(i)+j)/28.-.5; c+=texture2D(tC,clamp(vUv+v*t,.001,.999)).rgb;s+=1.;} c/=s;}
  // grade: warmth, gentle contrast, paper tooth, vignette
@@ -201,10 +204,11 @@ export class ToonPipeline {
     this.ink = new THREE.WebGLRenderTarget(W, H, {depthBuffer: false});
     const px = new THREE.Vector2(1 / W, 1 / H), u = (o: any) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, {value: v}]));
     this.mInk = new THREE.ShaderMaterial({vertexShader: quadVert, fragmentShader: inkFrag, depthTest: false, uniforms: {...u({tC: this.rt.textures[0], tN: this.rt.textures[1], tD: this.rt.depthTexture, uPx: px, uIPV: new THREE.Matrix4(), uLampS: new THREE.Vector2(-9, 0), uNear: .1, uFar: 200, uInk: 2.1 * ss}), uCam: shared.uCam, uNight: shared.uNight, uTime: shared.uTime, uLampPos: shared.uLampPos}});
-    this.mOut = new THREE.ShaderMaterial({vertexShader: quadVert, fragmentShader: outFrag, depthTest: false, uniforms: {...u({tC: this.ink.texture, tD: this.rt.depthTexture, uPx: px, uIPV: new THREE.Matrix4(), uPrev: new THREE.Matrix4(), uBlur: .8}), uNight: shared.uNight, uTime: shared.uTime}});
+    this.mOut = new THREE.ShaderMaterial({vertexShader: quadVert, fragmentShader: outFrag, depthTest: false, uniforms: {...u({tC: this.ink.texture, tN: this.rt.textures[1], uMove: new THREE.Vector3(), tD: this.rt.depthTexture, uPx: px, uIPV: new THREE.Matrix4(), uPrev: new THREE.Matrix4(), uBlur: .8}), uNight: shared.uNight, uTime: shared.uTime}});
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mInk); this.quad.frustumCulled = false; this.qs.add(this.quad);
   }
-  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, prevPV: THREE.Matrix4, lamp: THREE.Vector3 | null) {
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, prevPV: THREE.Matrix4, lamp: THREE.Vector3 | null, move?: THREE.Vector3) {
+    this.mOut.uniforms.uMove.value.copy(move ?? new THREE.Vector3());
     const r = this.renderer; cam.updateMatrixWorld();
     const pv = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), ipv = pv.clone().invert();
     shared.uCam.value.copy(cam.position); shared.uLampPos.value.copy(lamp ?? new THREE.Vector3(0, -99, 0));

@@ -87,7 +87,7 @@ export function meshSDF(f: F, lo: V, hi: V, step: number) {
 
 /** Tube through a smooth curve with varying radius; writes into `mesh` each frame. */
 export class Tube {
-  mesh: THREE.Mesh; R = 18; S = 14;
+  mesh: THREE.Mesh; R = 30; S = 18;
   constructor(mat: THREE.Material, kind: number, col: string, col2 = col) {
     const g = new THREE.PlaneGeometry(1, 1, this.S, this.R); this.mesh = single(g, mat, kind, col, col2);
   }

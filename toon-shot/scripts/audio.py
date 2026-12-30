@@ -42,9 +42,12 @@ mix += night * .02 * np.sin(2 * np.pi * 4300 * t) * np.clip(np.sin(2 * np.pi * 1
 for c in (cut1, cut2):                                                                 # whip whoosh
     mix += .3 * band(n, 500, 3500, 3) * np.exp(-((t - c) / .11) ** 2)
 q = np.maximum(t - cut2, 0); mix += .4 * (t > cut2) * np.exp(-q * 3) * np.sin(2 * np.pi * (46 * q + 6 * (1 - np.exp(-q * 6))))  # boom
-q = cut2 + .45
-while q < dur - .3:                                                                    # footsteps in sand
-    d = np.maximum(t - q, 0); mix += .10 * band(n, 300, 1800, int(q * 100)) * (t > q) * np.exp(-d * 28); q += .52
+N, STEP, T, RAMP = 4, .4, 1.95, .35                                                    # same walk as Shot.tsx
+tt = np.clip(t - cut2, 0, T); vel = N * STEP / (T - RAMP)
+dist = np.where(tt < RAMP, vel * tt ** 2 / (2 * RAMP), np.where(tt > T - RAMP, N * STEP - vel * (T - tt) ** 2 / (2 * RAMP), vel * (tt - RAMP / 2)))
+for k in range(1, N + 2):                                                              # footsteps land with the feet
+    q = t[min(n - 1, np.searchsorted(dist, min(N * STEP - 1e-3, (k - .6) * STEP)))]
+    d = np.maximum(t - q, 0); mix += .12 * band(n, 300, 1800, int(q * 100)) * (t > q) * np.exp(-d * 28)
 mix = np.tanh(mix * 1.15) * np.clip((dur - t) / .25, 0, 1)
 sf.write(R / "public/raw.wav", mix * .92 / np.abs(mix).max(), SR)
 import subprocess                                                                      # social loudness, about -14 LUFS
