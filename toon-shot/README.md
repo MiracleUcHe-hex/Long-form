@@ -1,0 +1,21 @@
+# Toon test shot (vertical, 1080x1920, 24 fps)
+
+An inked, hard-shadowed 3D cartoon look made entirely in code with Three.js inside Remotion.
+
+- `src/toon.ts`: the look (two-tone paint shading, plum shadows, ink outlines, sky, lantern light, camera motion blur)
+- `src/geo.ts`: geometry helpers and the organic-shape mesher
+- `src/people.ts`: characters, faces and posing
+- `src/world.ts`: well, village, palms, props
+- `src/Shot.tsx`: camera, acting, captions
+- `scripts/audio.py`: narration (Kokoro), word timings (Whisper) and synthesised sound
+
+```
+npm install
+npm run studio                          # live preview (needs a GPU to be smooth)
+node scripts/stills.mjs 0,60,120        # quick check frames in out/qa
+node scripts/render.mjs                 # out/toon-shot.mp4
+```
+
+Set `CHROME=/path/to/chrome` to choose a browser and `GL=angle` to render on a GPU.
+Audio needs `pip install kokoro-onnx faster-whisper soundfile`, ffmpeg, and the folder holding the Kokoro v1.0 model files:
+`python3 scripts/audio.py <model-folder>`.
