@@ -88,12 +88,12 @@ void main(){
    c=mix(c,vec3(.98,.80,.38),step(.13,hgt)*step(hgt,.155)*step(.19,abs(ang)));}
   float fo=vn(vec2(ang*7.+vTag.y*3.,hgt*1.6)); c*=mix(.86,1.,smoothstep(.36,.40,fo)); c*=mix(1.,.93,smoothstep(.5,.52,n1));
   c=mix(c,c*.45,(1.-smoothstep(.012,.022,abs(fo-.66)))*smoothstep(1.3,.7,hgt)*step(.4,vn(vec2(ang*3.,hgt*3.)))*.8);
- } else if(k==8){ vec2 q=vec2((vLoc.x+.17)/.34,(vLoc.y+.22)/.38); vec4 m=texture(uMap,q); float fr=smoothstep(-.1,.12,vLN.z); c=mix(vC,m.rgb,fr*m.a);
+ } else if(k==8){ vec2 q=vec2((vLoc.x+.17)/.34,(vLoc.y+.22)/.38); vec4 m=texture(uMap,q); float fr=smoothstep(-.1,.12,vLN.z); c=mix(vC,m.rgb,fr*m.a); float hair=step(vLoc.z,-.034+.0025*sin(vLoc.y*120.+vLoc.x*60.))*step(-.095+.006*sin(vLoc.x*240.),vLoc.y); vec3 hc=vC2*mix(.80,1.,smoothstep(.3,.36,vn(vec2(atan(vLoc.x,vLoc.z)*16.,vLoc.y*14.)))); c=mix(c,hc,hair); 
  } else if(k==9){ emit=uNight*step(.42,h21(vec2(vTag.y*77.,3.))); c=mix(vC,vec3(1.,.76,.30)*mix(.86,1.05,smoothstep(.3,.8,vU.y)),emit);
  } else if(k==10){ c=mix(vC,vC2,smoothstep(.55,.58,vn(vW.xz*vec2(5.,11.)+uTime*.6)));
  } else if(k==11){ c=mix(vC,vC2,step(.5,fract(vU.x*6.))); c*=mix(.94,1.,step(.45,n1));
  } else if(k==12){ emit=1.; c=vC;
- } else if(k==13){ float a=atan(vLoc.x,vLoc.z),t=vLoc.y*30.+a*1.1+sin(a*2.)*.5; float f=fract(t); c=mix(vC,vC2,step(.82,f)*step(.4,fract(floor(t)*.5))); c*=mix(.80,1.,smoothstep(.12,.2,f)); c=mix(c,c*.5,1.-smoothstep(.0,.07,f));
+ } else if(k==13){ float a=atan(vLoc.x,vLoc.z),t=(vLoc.y-.4*vLoc.z)*30.+a*1.1+sin(a*2.)*.5; float f=fract(t); c=mix(vC,vC2,step(.82,f)*step(.4,fract(floor(t)*.5))); c*=mix(.80,1.,smoothstep(.12,.2,f)); c=mix(c,c*.5,1.-smoothstep(.0,.07,f));
  } else if(k==14){ // hand: paler palm with drawn creases
   float pf=smoothstep(.15,.3,vLN.z); c=mix(c,vC2,pf); float px=vLoc.x,py=vLoc.y; float on=step(abs(px),.034)*step(.5,vLN.z)*step(vLoc.z,.03);
   float cr=min(min(abs(py-.078-px*.25+px*px*4.),abs(py-.062+px*.30+px*px*5.)),abs(length(vec2(px+.040,py-.022))-.036)); c=mix(c,c*vec3(.62,.45,.50),on*(1.-smoothstep(.0009,.0017,cr))*step(.004,py));

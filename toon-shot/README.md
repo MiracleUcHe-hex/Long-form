@@ -6,6 +6,8 @@ An inked, hard-shadowed 3D cartoon look made entirely in code with Three.js insi
 - `src/geo.ts`: geometry helpers and the organic-shape mesher
 - `src/people.ts`: characters, faces and posing
 - `src/body.ts`: jointed hands and grips, planted-foot walk, robe that follows the legs
+- `src/face.ts`: expression system (mood presets that can be blended), drawn faces, jaw movement, tears
+- `src/Faces.tsx`: expression test (`python3 scripts/faces_audio.py`, then `COMP=Faces node scripts/render.mjs 1.35 "" out/expressions.mp4`)
 - `src/Move.tsx`: walking and hands test (`COMP=Move node scripts/render.mjs 1.35 "" out/walk-and-hands.mp4`)
 - `src/world.ts`: well, village, palms, props
 - `src/Shot.tsx`: camera, acting, captions

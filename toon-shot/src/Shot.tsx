@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import timing from './timing.json';
 import {Batch, M} from './geo';
 import {birds, buildWorld, bucket, jarGeo, lantern} from './world';
-import {FACE, Person, wristFor} from './people';
+import {Person, wristFor} from './people';
 import {gait, HAND, mixHand, travel} from './body';
+import {FACE, MOOD, mixFace} from './face';
 import {K, shared, ToonPipeline, toonMaterial} from './toon';
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -35,10 +36,10 @@ function build(canvas: HTMLCanvasElement, w: number, h: number, ss: number) {
   const pipe = new ToonPipeline(canvas, w, h, ss), scene = new THREE.Scene(), mat = toonMaterial(), cam = new THREE.PerspectiveCamera(40, w / h, 0.1, 200);
   const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.025; scene.add(sun, sun.target);
   scene.add(buildWorld(mat));
-  const hero = new Person(mat, {robe: '#e2652c', tunic: '#fbe9c4', sash: '#1f8f86', skin: '#c07a4c', palm: '#dda274', beard: '#fbf3e4', beardDark: '#b9a5ae', turban: '#fdf1d6', turban2: '#e2652c', detail: 2});
+  const hero = new Person(mat, {robe: '#e2652c', tunic: '#fbe9c4', sash: '#1f8f86', skin: '#c07a4c', palm: '#dda274', beard: '#fbf3e4', beardDark: '#b9a5ae', turban: '#fdf1d6', turban2: '#e2652c', detail: 2, old: 0.8});
   hero.g.position.set(1.1, 0, 0.4); hero.g.rotation.y = 0.22;
-  const thief = new Person(mat, {robe: '#4a3a78', tunic: '#2e2450', sash: '#7a2f4a', skin: '#7a4632', palm: '#9a5c42', hood: '#54428a', open: false, detail: 2, fat: 1.05, glint: true});
-  const folk = [new Person(mat, {robe: '#7b3f98', tunic: '#f3d9a8', sash: '#efb43c', skin: '#8a4f34', hood: '#efb43c', open: false}), new Person(mat, {robe: '#1f8f86', tunic: '#fbe9c4', sash: '#c8402f', skin: '#a5653f', beard: '#2f1a24', turban: '#c8402f', turban2: '#fdf1d6', fat: 1.12}), new Person(mat, {robe: '#c43a55', tunic: '#fbe9c4', sash: '#7b3f98', skin: '#b87348', hood: '#f1dcc0', open: false, fat: 0.95})];
+  const thief = new Person(mat, {robe: '#4a3a78', tunic: '#2e2450', sash: '#7a2f4a', skin: '#7a4632', palm: '#9a5c42', hood: '#54428a', open: false, detail: 2, fat: 1.05});
+  const folk = [new Person(mat, {robe: '#7b3f98', tunic: '#f3d9a8', sash: '#efb43c', skin: '#8a4f34', hood: '#efb43c', open: false, lashes: true, old: 0}), new Person(mat, {robe: '#1f8f86', tunic: '#fbe9c4', sash: '#c8402f', skin: '#a5653f', beard: '#2f1a24', turban: '#c8402f', turban2: '#fdf1d6', fat: 1.12}), new Person(mat, {robe: '#c43a55', tunic: '#fbe9c4', sash: '#7b3f98', skin: '#b87348', hood: '#f1dcc0', open: false, fat: 0.95, lashes: true, old: 0})];
   const spots: [number, number, number][] = [[-0.72, 1.2, 2.75], [1.55, -2.5, -0.35], [-0.5, -4.4, 0.15]];
   folk.forEach((p, i) => {p.g.position.set(spots[i][0], 0, spots[i][1]); p.g.rotation.y = spots[i][2]; const j = new Batch().add(jarGeo(), M(0, 0, 0, 0, 0, 0, 0.85), K.plain, ['#c8553a', '#e0a050', '#b84a3a'][i]).mesh(mat); if (i !== 1) j.position.set(0, 1.93, 0.0); else j.position.set(0, 1.0, 0.33); p.up.add(j);});
   const lan = lantern(mat), bd = birds(mat), bk = (() => {const b = new Batch(); bucket(b, M()); return b.mesh(mat);})();
@@ -59,14 +60,14 @@ function build(canvas: HTMLCanvasElement, w: number, h: number, ss: number) {
       hero.pose({lh: v(0.25, 1.0, 0.22).lerp(v(0.32, 1.27 + 0.03 * env, 0.27), g).add(v(0, idle, 0)), lDir: v(0.3, 0.45, 0.9).lerp(v(0.22, 0.97, 0.05), g), lPalm: v(-0.45, 0.25, 1), rh: v(-0.16, 1.10, 0.27).lerp(v(-0.27, 0.86, 0.12), shot === 1 ? 1 : 0).add(v(0, idle, 0)), rDir: shot === 1 ? v(0, -1, 0.1) : v(0.5, 0.3, 0.7), rPalm: shot === 1 ? v(1, 0, 0) : v(0, 1, 0), lHand: mixHand(HAND.relaxed, HAND.open, sm(cut1 + 0.15, cut1 + 0.5, s)), rHand: shot === 1 ? HAND.relaxed : HAND.offer,
         head: [0.02 + env * 0.05 - u * 0.03, 0.10 + 0.06 * Math.sin(s * 1.5), 0.05 * u], twist: 0.04 * Math.sin(s * 1.1),
         face: {...FACE, gazeX: 0.25, blink: bl, mouth: env * 0.75, smile: 0.35 + 0.55 * sm(cut2 - 0.75, cut2 - 0.35, s), brow: 0.2 + 0.7 * env}});
-      folk.forEach((p, i) => p.pose(i === 1 ? {lh: v(0.2, 1.1, 0.27), rh: v(-0.2, 1.1, 0.27), lDir: v(-0.55, 0.15, 0.8), rDir: v(0.55, 0.15, 0.8), lPalm: v(-1, 0, -0.5), rPalm: v(1, 0, -0.5), lHand: HAND.offer, rHand: HAND.offer, head: [0, 0.2, 0]} : {lh: v(0.23, 0.84, 0.08), rh: v(-0.2, 1.86, 0.05), rDir: v(0.2, 1, 0), rPalm: v(1, 0, 0), rHand: HAND.offer, lean: 0.02, twist: 0.05 * Math.sin(s * 2 + i), head: [0, 0.15, 0]}));
+      folk.forEach((p, i) => p.pose(i === 1 ? {lh: v(0.2, 1.1, 0.27), rh: v(-0.2, 1.1, 0.27), lDir: v(-0.55, 0.15, 0.8), rDir: v(0.55, 0.15, 0.8), lPalm: v(-1, 0, -0.5), rPalm: v(1, 0, -0.5), lHand: HAND.offer, rHand: HAND.offer, head: [0, 0.2, 0], face: MOOD.happy} : {lh: v(0.23, 0.84, 0.08), rh: v(-0.2, 1.86, 0.05), rDir: v(0.2, 1, 0), rPalm: v(1, 0, 0), rHand: HAND.offer, lean: 0.02, twist: 0.05 * Math.sin(s * 2 + i), head: [0, 0.15, 0], face: {...MOOD.happy, open: 0}}));
       bd.children.forEach((o, i) => {const t = s * 1.6 + i * 1.7; o.position.set(-7 + t * 1.5 + (i % 3), 9.5 + Math.sin(i * 3) * 1.6, -13 - (i % 4) * 2); o.rotation.y = 1.4; const f = Math.sin(s * 11 + i * 2) * 0.55; o.children[0].rotation.z = -f; o.children[1].rotation.z = f;});
       bk.visible = false;
     } else {
       const t = s - cut2, N = 4, step = 0.4, D = N * step, T = 1.95, dist = travel(t, T, D), G = gait(dist, step, N), yaw = 1.77, dir = v(Math.sin(yaw), 0, Math.cos(yaw)), end = v(-1.13, 0, 0.7);
       thief.g.position.copy(end).addScaledVector(dir, dist - D); thief.g.rotation.set(0, yaw, 0);
       const reach = sm(1.75, 2.6, t), sw = -G.feet[1].z * 0.55, fwd = v(0, -0.12, 1), dn = v(0, -1, 0), ring = v(0.2, 1.36 + G.bob * 0.6, 0.42 + 0.03 * Math.sin(dist * 7)), a = v(-0.21, 0.83 + sw * sw * 0.4, 0.1 + sw).lerp(v(-0.05, 1.26, 0.40), reach);
-      thief.pose({gait: G, lh: wristFor(ring, fwd, dn), lDir: fwd, lPalm: dn, lHand: HAND.grip, rh: a, rDir: v(0, -1, 0.25).lerp(v(0.12, 0.1, 1), reach), rPalm: v(1, 0, 0).lerp(v(0.3, -1, 0), reach), rHand: mixHand(HAND.relaxed, HAND.offer, reach), lean: 0.09 + 0.09 * reach,
+      thief.pose({gait: G, lh: wristFor(ring, fwd, dn), lDir: fwd, lPalm: dn, lHand: HAND.grip, rh: a, rDir: v(0, -1, 0.25).lerp(v(0.12, 0.1, 1), reach), rPalm: v(1, 0, 0).lerp(v(0.3, -1, 0), reach), rHand: mixHand(HAND.relaxed, HAND.offer, reach), lean: 0.09 + 0.09 * reach, face: mixFace(MOOD.worried, MOOD.suspicious, sm(1.0, 1.4, t)),
         head: [0.08, 0.45 * sm(0.9, 1.3, t) * (1 - sm(1.4, 1.8, t)), 0]});
       thief.g.updateMatrixWorld(true); lan.position.copy(thief.up.localToWorld(ring.clone())).add(v(0, -0.375, 0)); lan.rotation.set(0, yaw, Math.sin(dist * 7.8 + 0.6) * 0.09 * G.amp + Math.sin(t * 3) * 0.02);
       bk.visible = true; bk.position.set(-1.05, 0, 1.75); bk.rotation.set(0, 0.4, 0);
@@ -94,11 +95,14 @@ const count = words.length;
 const PHRASES: number[][][] = [[[0, 1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12, 13]], [[14, 15], [16, 17]], [[18, 19, 20]], [[21, 22], [23, 24, 25, 26]]];
 if (PHRASES.flat(2).length !== count) throw new Error('caption phrases do not cover the narration');
 
+const ink = '#2a0f26';
+export const captionShadow = Array.from({length: 16}, (_, k) => `${(Math.cos((k * Math.PI) / 8) * 6).toFixed(1)}px ${(Math.sin((k * Math.PI) / 8) * 6).toFixed(1)}px 0 ${ink}`).join(',') + `,0 11px 0 ${ink},0 16px 22px rgba(30,8,30,.55)`;
+
 const Captions: React.FC = () => {
   const s = useCurrentFrame() / useVideoConfig().fps, starts = PHRASES.map((p) => words[p[0][0]].s - 0.04);
   let i = -1; starts.forEach((t, k) => {if (s >= t) i = k;});
   if (i < 0) return null;
-  const ink = '#2a0f26', out = Array.from({length: 16}, (_, k) => `${(Math.cos((k * Math.PI) / 8) * 6).toFixed(1)}px ${(Math.sin((k * Math.PI) / 8) * 6).toFixed(1)}px 0 ${ink}`).join(',') + `,0 11px 0 ${ink},0 16px 22px rgba(30,8,30,.55)`;
+  const out = captionShadow;
   return (
     <div style={{position: 'absolute', left: 60, right: 60, top: 1370, textAlign: 'center', fontFamily: 'Cap', fontWeight: 900, fontSize: 86, lineHeight: 1.12, letterSpacing: -1.5}}>
       {PHRASES[i].map((ln, a) => (
