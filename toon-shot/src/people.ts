@@ -29,7 +29,7 @@ const hoodSDF: F = (x, y, z) => {
   return Math.max(o(x, y, z), -ell([0, 0.0, 0.13], [0.098, 0.135, 0.13])(x, y, z));
 };
 const hairSDF: F = (x, y, z) => Math.max(smin(0.04, ell([0, 0.062, -0.026], [0.130, 0.128, 0.140]), ell([0, -0.02, -0.055], [0.117, 0.1, 0.092]))(x, y, z) + 0.0045 * Math.sin(x * 75 + 1) * Math.sin(y * 70) * Math.sin(z * 75 + 2), -smin(0.03, ell([0, -0.01, 0.12], [0.094, 0.098, 0.12]), ell([0, -0.13, 0.04], [0.2, 0.1, 0.09]))(x, y, z));
-const bandSDF: F = (x, y0, z) => {const y = y0 - 0.082 + 0.12 * z, r = Math.hypot(x / 0.95, z + 0.022) - 0.133; return Math.hypot(r * 0.9, y * 0.72) - 0.0145 + 0.002 * Math.sin(Math.atan2(x, z) * 22 + y * 90);};
+const bandSDF: F = (x, y0, z) => {const y = y0 - 0.082 + 0.12 * z, r = Math.hypot(x / 0.95, z + 0.022) - 0.133; return Math.hypot(r * 0.9, y * 0.72) - 0.0145 + 0.0012 * Math.sin(Math.atan2(x, z) * 3 + y * 260);};
 export type Look = {hair?: string; band?: string; size?: number; big?: number; robe: string; tunic: string; sash: string; skin: string; palm?: string; beard?: string; beardDark?: string; turban?: string; turban2?: string; hood?: string; open?: boolean; fat?: number; detail?: number; brow?: string; lashes?: boolean; old?: number};
 export type Pose = {lh: THREE.Vector3; rh: THREE.Vector3; lDir?: THREE.Vector3; rDir?: THREE.Vector3; lPalm?: THREE.Vector3; rPalm?: THREE.Vector3; lHand?: HandPose; rHand?: HandPose; head?: [number, number, number]; lean?: number; twist?: number; gait?: Gait; face?: Face};
 const HS = 1.12;
