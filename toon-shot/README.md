@@ -5,6 +5,8 @@ An inked, hard-shadowed 3D cartoon look made entirely in code with Three.js insi
 - `src/toon.ts`: the look (two-tone paint shading, plum shadows, ink outlines, sky, lantern light, camera motion blur)
 - `src/geo.ts`: geometry helpers and the organic-shape mesher
 - `src/people.ts`: characters, faces and posing
+- `src/body.ts`: jointed hands and grips, planted-foot walk, robe that follows the legs
+- `src/Move.tsx`: walking and hands test (`COMP=Move node scripts/render.mjs 1.35 "" out/walk-and-hands.mp4`)
 - `src/world.ts`: well, village, palms, props
 - `src/Shot.tsx`: camera, acting, captions
 - `scripts/audio.py`: narration (Kokoro), word timings (Whisper) and synthesised sound
