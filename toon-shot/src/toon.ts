@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 THREE.ColorManagement.enabled = false;
 
-export const K = {plain: 0, adobe: 1, stone: 2, ground: 3, wood: 4, trunk: 5, leaf: 6, cloth: 7, face: 8, window: 9, water: 10, stripes: 11, fire: 12, turban: 13, hand: 14, pave: 15};
+export const K = {plain: 0, adobe: 1, stone: 2, ground: 3, wood: 4, trunk: 5, leaf: 6, cloth: 7, face: 8, window: 9, water: 10, stripes: 11, fire: 12, turban: 13, hand: 14, pave: 15, puff: 16};
 
 export const NOISE = /* glsl */ `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -26,6 +26,8 @@ export const shared: Record<string, {value: any}> = {
   uLampR: {value: 3.7},
   uCam: {value: new THREE.Vector3()},
   uMoon: {value: new THREE.Vector2(-0.42, 0.36)},
+  uFlour: {value: new THREE.Vector4(0, 0, 0, 0)}, // xyz centre, w radius of the flour dusting
+  uPale: {value: 0}, // 0..1: colour drains out of faces from the top down
 };
 
 const vert = /* glsl */ `
@@ -54,7 +56,7 @@ const frag = /* glsl */ `
 ${NOISE}
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oNrm;
 varying vec3 vLoc,vLN,vC,vC2,vW,vWN; varying vec2 vU; flat in vec2 vTag;
-uniform float uTime,uNight,uLampR; uniform vec3 uSun,uLampPos,uCam; uniform sampler2D uMap; uniform mat4 modelMatrix;
+uniform vec4 uFlour; uniform float uPale; uniform float uTime,uNight,uLampR; uniform vec3 uSun,uLampPos,uCam; uniform sampler2D uMap; uniform mat4 modelMatrix;
 vec2 wallUV(vec3 p,vec3 n){vec3 a=abs(n);return a.y>.75?p.xz:(a.x>a.z?p.zy:p.xy);}
 // returns x: joint line, y: per-brick random
 vec2 brick(vec2 u,vec2 s,float w){u+=(vec2(vn(u*3.),vn(u*3.+9.))-.5)*.05;vec2 g=u/s;float r=floor(g.y);g.x+=mod(r,2.)*.5+h21(vec2(r,3.))*.3;
@@ -105,6 +107,11 @@ void main(){
   float hh=h21(bi+5.); c=mix(vC,vC2,step(.62,hh)*.75); c*=mix(.90,1.05,fract(hh*7.)); c*=mix(.93,1.03,smoothstep(.46,.5,fbm(vW.xz*2.3+hh*9.))); float fw=fwidth(m2)*.8; float ln=1.-smoothstep(.030-fw,.036+fw,m2); c=mix(c,vC2*vec3(.52,.40,.46),ln*mix(.35,.9,fine)); c*=mix(1.,1.07,(1.-ln)*(1.-smoothstep(.055,.065,m2))*step(.5,hh));
  } else { c*=mix(.90,1.04,smoothstep(.45,.49,n1)); }
 
+ if(uPale>0.&&k==8){float y=1.-smoothstep(uPale-.02,uPale+.02,(.17-vLoc.y)/.42+.015*sin(vLoc.x*60.)); c=mix(c,mix(vec3(dot(c,vec3(.34)))*1.1,vec3(.86,.89,.84),.7),y*.92*smoothstep(.10,.30,dot(c,vec3(.34))));}
+ if(uFlour.w>0.){ // dusted with flour: thick on top, patchy lower down, features stay readable
+  float cover=1.-smoothstep(uFlour.w*.82,uFlour.w,distance(vW,uFlour.xyz)+(fbm(vW.xz*3.)-.5)*.7); bool body=k==7||k==8||k==13||k==14||k==0; if(!body)cover=k==15?1.-smoothstep(1.3,1.5,distance(vW.xz,uFlour.xz)+(fbm(vW.xz*2.5)-.5)*1.3)*1.:0.; cover*=step(.01,uFlour.w-.4); vec3 q=body?vLoc:vW;
+  float up=clamp(N.y*.5+.5,0.,1.), nz=fbm3(q*(k==8?13.:8.)+vTag.y*9.), a=smoothstep(.02,.05,nz+up*(body?.30:.62)-(body?.60:.66)+(body?.16*smoothstep(.6,1.7,vW.y):0.)); if(k==8||k==14){float lm=smoothstep(.16,.36,dot(c,vec3(.34))); a=mix(vLoc.y<-.06&&k==8?.28*step(.56,nz):0.,max(a*.9,.55),lm);} if(k==13||(k==0&&vW.y>1.2))a=max(a,.45); if(k==7)a=max(a,.16);
+  c=mix(c,vec3(.80,.77,.75)*mix(.92,1.,step(.5,nz)),a*cover*.92); }
  // two hard tones with a brushed edge; shadows tint to plum, never grey
  float wob=(fbm3(vW*3.1)-.5)*.34+(vn3(vW*17.)-.5)*.07;
  if(k==8)wob*=.3;
@@ -119,6 +126,7 @@ void main(){
  float at=(1.-r/fl)+wob*.35; float fac=smoothstep(-.12,.02,dot(N,normalize(dl))+wob*.4);
  float bands=smoothstep(.10,.13,at)*.22+smoothstep(.36,.39,at)*.30+smoothstep(.62,.65,at)*.38;
  light+=vec3(1.18,.66,.30)*bands*fac*uNight;
+ if(k==16)light=mix(mix(vec3(.66,.60,.78),vec3(1.02,.97,.92),lit),vec3(1.03,.98,.92),.25);
  vec3 o=mix(c*light,c,emit);
  // aerial haze
  float hz=smoothstep(15.,62.,dist); vec3 hc=mix(vec3(.98,.86,.76),vec3(.24,.30,.62),uNight);
@@ -158,7 +166,7 @@ vec3 sky(vec3 d){
  day=mix(day,cd,in1);
  vec2 g=p*70.; vec2 id=floor(g); float s=h21(id); float sd=length(fract(g)-.5-(vec2(h21(id+3.),h21(id+8.))-.5)*.6);
  ngt+=step(.90,s)*smoothstep(.12*fract(s*77.)+.05,.0,sd)*(.6+.4*sin(uTime*3.+s*90.))*smoothstep(.02,.3,el);
- vec2 m=p-uMoon; float md=length(m); ngt+=vec3(.16,.20,.34)*(smoothstep(.62,.60,md+w*.3)*.35+smoothstep(.40,.38,md+w*.3)*.35+smoothstep(.24,.22,md)*.4);
+ vec2 m=(p-uMoon)*vec2(cos(uMoon.y),1.); float md=length(m); ngt+=vec3(.16,.20,.34)*(smoothstep(.62,.60,md+w*.3)*.35+smoothstep(.40,.38,md+w*.3)*.35+smoothstep(.24,.22,md)*.4);
  ngt=mix(ngt,cn,in1*.92); float moon=smoothstep(.112,.108,md); ngt=mix(ngt,vec3(1.,.97,.86)*mix(.93,1.,step(.5,vn(m*28.))),moon);
  return mix(day,ngt,uNight);
 }

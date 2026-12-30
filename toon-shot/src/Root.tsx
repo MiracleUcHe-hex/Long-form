@@ -4,6 +4,8 @@ import {Shot} from './Shot';
 import {Move} from './Move';
 import {Faces, facesDur} from './Faces';
 import {Thief} from './Thief';
+import {Short} from './Short';
+import sh from './short.json';
 import td from './thief.json';
 import timing from './timing.json';
 import mv from './move.json';
@@ -14,5 +16,6 @@ export const Root: React.FC = () => (
     <Composition id="Move" component={Move} {...size} durationInFrames={Math.round(mv.dur * 24)} />
     <Composition id="Faces" component={Faces} {...size} durationInFrames={Math.round(facesDur * 24)} />
     <Composition id="Thief" component={Thief} {...size} durationInFrames={Math.round(td.dur * 24)} />
+    <Composition id="Short" component={Short} {...size} durationInFrames={Math.round(sh.dur * 24)} />
   </>
 );

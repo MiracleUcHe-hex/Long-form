@@ -9,6 +9,7 @@ An inked, hard-shadowed 3D cartoon look made entirely in code with Three.js insi
 - `src/face.ts`: expression system (mood presets that can be blended), drawn faces, jaw movement, tears
 - `src/Faces.tsx`: expression test (`python3 scripts/faces_audio.py`, then `COMP=Faces node scripts/render.mjs 1.35 "" out/expressions.mp4`)
 - `src/Thief.tsx`: "The Backwards Thief" preview, no captions (`python3 scripts/thief_audio.py <kokoro folder>`, then `COMP=Thief node scripts/render.mjs 1.35 "" out/backwards-thief-preview.mp4`)
+- `src/Short.tsx`: "The Backwards Thief", the full 83-second Short, no captions. Sound: `python3 scripts/short_audio.py <kokoro folder>`. Render: `COMP=Short node scripts/render.mjs 1.35 "" out/backwards-thief.mp4` (give a frame range such as `0-330` as the second argument to render in parts). The verse is Matthew 6:3-4, World English Bible (public domain), with the middle clause left out; the story itself is invented to illustrate it.
 - `src/Move.tsx`: walking and hands test (`COMP=Move node scripts/render.mjs 1.35 "" out/walk-and-hands.mp4`)
 - `src/world.ts`: well, village, palms, props
 - `src/Shot.tsx`: camera, acting, captions

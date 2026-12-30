@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import {Batch, cap, ell, M, meshSDF, nextId, rng, smin} from './geo';
+import {Batch, cap, ell, M, meshSDF, nextId, rng, smin, Tube} from './geo';
 import {K} from './toon';
 
 const cyl = (a: number, b: number, h: number, s = 20, open = false) => new THREE.CylinderGeometry(a, b, h, s, 1, open);
 const archShape = (w: number, h: number) => {const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h - w / 2); s.absarc(0, h - w / 2, w / 2, 0, Math.PI, false); s.closePath(); return s;};
-const arch = (w: number, h: number, d = 0.06) => {const g = new THREE.ExtrudeGeometry(archShape(w, h), {depth: d, bevelEnabled: false, curveSegments: 8}); const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / w + 0.5, 1 - p.getY(i) / h); return g;};
+export const arch = (w: number, h: number, d = 0.06) => {const g = new THREE.ExtrudeGeometry(archShape(w, h), {depth: d, bevelEnabled: false, curveSegments: 8}); const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / w + 0.5, 1 - p.getY(i) / h); return g;};
 
 /** hand-built looking wall block: rounded, slightly out of true */
 function block(w: number, h: number, d: number, r: () => number, j = 0.05) {
@@ -166,6 +166,45 @@ export function buildWorld(mat: THREE.Material, street = false) {
 
 export function lantern(mat: THREE.Material) {
   const b = new Batch(), m = '#4a3a55'; b.add(cyl(0.085, 0.1, 0.03, 10), M(0, 0.015, 0), K.plain, m); b.add(cyl(0.06, 0.07, 0.17, 10), M(0, 0.115, 0), K.fire, '#ffd873'); for (let i = 0; i < 5; i++) {const a = (i / 5) * 6.283; b.add(cyl(0.008, 0.008, 0.18, 4), M(Math.sin(a) * 0.078, 0.115, Math.cos(a) * 0.078), K.plain, m);} b.add(new THREE.ConeGeometry(0.1, 0.09, 10), M(0, 0.245, 0), K.plain, m); b.add(new THREE.TorusGeometry(0.05, 0.007, 5, 12), M(0, 0.33, 0), K.plain, m); return b.mesh(mat);
+}
+/** sitting cat: turns its head, blinks, flicks its tail */
+export function cat(mat: THREE.Material) {
+  const g = new THREE.Group(), head = new THREE.Group(), fur = '#e8843a', dark = '#b8562a', white = '#fbeed8', id = nextId(), b = new Batch(), h = new Batch();
+  b.add(meshSDF(smin(0.05, ell([0, 0.12, -0.03], [0.115, 0.13, 0.13]), ell([0, 0.22, 0.02], [0.08, 0.13, 0.085]), ell([0.075, 0.07, 0.0], [0.06, 0.075, 0.11]), ell([-0.075, 0.07, 0.0], [0.06, 0.075, 0.11])), [-0.17, -0.02, -0.2], [0.17, 0.38, 0.16], 0.009), null, K.plain, fur, dark, id);
+  for (const s of [-1, 1]) {b.add(meshSDF(smin(0.02, cap([s * 0.035, 0.2, 0.07], [s * 0.036, 0.03, 0.10], 0.028, 0.022), ell([s * 0.037, 0.018, 0.115], [0.028, 0.02, 0.038])), [-0.1, -0.01, 0], [0.1, 0.25, 0.18], 0.007), null, K.plain, fur, dark, id); b.add(new THREE.SphereGeometry(1, 14, 10), new THREE.Matrix4().makeTranslation(s * 0.037, 0.017, 0.122).scale(new THREE.Vector3(0.027, 0.02, 0.034)), K.plain, white);}
+  b.add(new THREE.SphereGeometry(1, 16, 12), new THREE.Matrix4().makeTranslation(0, 0.215, 0.05).scale(new THREE.Vector3(0.058, 0.1, 0.07)), K.plain, white); for (let i = 0; i < 3; i++) b.add(new THREE.TorusGeometry(0.118 - i * 0.012, 0.006, 5, 16, 1.7), M(0, 0.12 + i * 0.065, -0.03 + i * 0.012, Math.PI, 0, 0.72, 1), K.plain, dark, dark, id);
+  h.add(meshSDF(smin(0.02, ell([0, 0.075, 0], [0.098, 0.083, 0.08]), ell([0, 0.045, 0.05], [0.05, 0.037, 0.045]), cap([0.058, 0.125, 0], [0.078, 0.178, 0], 0.032, 0.007), cap([-0.058, 0.125, 0], [-0.078, 0.178, 0], 0.032, 0.007)), [-0.13, -0.03, -0.11], [0.13, 0.2, 0.12], 0.0065), null, K.plain, fur, dark);
+  for (const s of [-1, 1]) {h.add(new THREE.SphereGeometry(1, 14, 10), new THREE.Matrix4().makeTranslation(s * 0.021, 0.036, 0.081).scale(new THREE.Vector3(0.026, 0.02, 0.018)), K.plain, white); h.add(new THREE.ConeGeometry(0.017, 0.04, 3), M(s * 0.066, 0.148, 0.026, 0, 0, -s * 0.35), K.plain, '#f0a090'); for (const r of [0.15, -0.12]) h.add(new THREE.CylinderGeometry(0.0016, 0.0016, 0.09, 4), M(s * 0.085, 0.038 + r * 0.05, 0.078, s * 0.3, 0, Math.PI / 2 + r * s), K.plain, '#6b4a3a');}
+  h.add(new THREE.SphereGeometry(0.011, 10, 8), M(0, 0.055, 0.097), K.plain, '#d8605a'); for (let i = -1; i < 2; i++) h.add(new THREE.CapsuleGeometry(0.006, 0.026, 3, 6), M(i * 0.022, 0.142 - Math.abs(i) * 0.006, 0.046, 0, -0.7), K.plain, dark);
+  const eyes = new THREE.Group(); for (const s of [-1, 1]) {const e = new Batch(); e.add(new THREE.SphereGeometry(1, 14, 10), new THREE.Matrix4().makeScale(0.021, 0.024, 0.009), K.plain, '#f4e27a'); e.add(new THREE.SphereGeometry(1, 12, 8), new THREE.Matrix4().makeTranslation(0, 0, 0.005).scale(new THREE.Vector3(0.011, 0.018, 0.008)), K.plain, '#2a1420'); e.add(new THREE.SphereGeometry(0.004, 6, 5), M(0.004, 0.008, 0.012), K.fire, '#ffffff'); const m = e.mesh(mat); m.position.set(s * 0.039, 0.088, 0.071); m.rotation.y = s * 0.32; eyes.add(m);}
+  head.add(h.mesh(mat), eyes); head.position.set(0, 0.315, 0.045); const tail = new Tube(mat, K.plain, fur); g.add(b.mesh(mat), head, tail.mesh);
+  return {g, look: (t: number, yaw = 0, pitch = 0, tilt = 0, squint = 0) => {head.rotation.set(pitch, yaw, tilt, 'YXZ'); const bl = Math.max(squint, 1 - Math.abs((t % 2.3) - 1.1) / 0.09, 0); eyes.scale.y = 1; eyes.children.forEach((e) => (e.scale.y = Math.max(0.12, 1 - bl)));
+    const w = Math.sin(t * 2.6) * 0.05, V3 = THREE.Vector3; tail.set([new V3(0, 0.04, -0.13), new V3(0.13, 0.03, -0.17), new V3(0.215, 0.035, -0.04), new V3(0.215, 0.05 + Math.abs(w) * 0.5, 0.10), new V3(0.15 + w * 0.4, 0.07 + w, 0.19)], [0.03, 0.032, 0.03, 0.027, 0.013]);}};
+}
+/** a cloud of flour: `at(t)` seconds after the bag tears */
+export function flourBurst(mat: THREE.Material) {
+  const r = rng(77), g = new THREE.Group(), geo = meshSDF(smin(0.12, ell([0, 0, 0], [0.7, 0.66, 0.66]), ell([0.5, 0.25, 0.1], [0.42, 0.4, 0.42]), ell([-0.45, 0.3, 0.15], [0.45, 0.42, 0.4]), ell([0.1, 0.55, -0.1], [0.42, 0.4, 0.4]), ell([-0.15, -0.4, 0.25], [0.42, 0.36, 0.4])), [-1, -0.9, -0.85], [1.05, 1.05, 0.85], 0.075);
+  const P = Array.from({length: 84}, (_, i) => {const m = new Batch().add(geo, null, K.puff, i % 3 ? '#fffaf0' : '#f4e8dc').mesh(mat), a = r() * 6.283, e = r() ** 0.8 * 1.5; g.add(m); return {m, d: new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e) * 0.8), R: 0.35 + r() * 1.15, s: 0.09 + r() * 0.13, w: r() * 6, end: 0.95 + r() * 0.75};});
+  const dots = Array.from({length: 46}, (_, i) => {const m = new Batch().add(new THREE.SphereGeometry(1, 6, 5), null, K.puff, '#fffaf0').mesh(mat); g.add(m); return {m, x: (r() - 0.5) * 2.6, y: 0.6 + r() * 2.2, z: (r() - 0.5) * 1.8, w: r() * 6, s: 0.008 + r() * 0.013};});
+  return {g, at: (t: number, c: THREE.Vector3) => {g.visible = t >= 0; if (t < 0) return; g.position.copy(c);
+    for (const p of P) {const q = 1 - Math.exp(-5 * t), k = Math.min(1, t / 0.12 + 0.25) * (0.6 + 0.55 * q) * Math.max(0, 1 - Math.max(0, (t - p.end) / 0.65)) ** 0.7; p.m.visible = k > 0.02; p.m.position.copy(p.d).multiplyScalar(p.R * q).add(new THREE.Vector3(0, 0.25 * t - 0.12 * t * t, 0)); p.m.scale.setScalar(Math.max(0.001, p.s * 1.7 * k)); p.m.rotation.set(p.w + t * 0.5, p.w * 2 + t * 0.4, 0);}
+    for (const d of dots) {const y = d.y - 0.32 * Math.max(0, t - 0.4); d.m.visible = t > 0.4 && y > -0.7; d.m.position.set(d.x + 0.06 * Math.sin(t * 1.6 + d.w), y, d.z); d.m.scale.setScalar(d.s);}}};
+}
+/** loose props for the story */
+export function props(mat: THREE.Material) {
+  const r = rng(91), one = (f: (b: Batch) => void) => {const b = new Batch(); f(b); return b.mesh(mat);}, wc = '#f0c79a', id = nextId();
+  const splatGeo = (() => {const q = [ell([0, 0, 0], [0.085, 0.075, 0.02])]; for (let i = 0; i < 8; i++) {const a = i * 0.785 + r() * 0.4, l = 0.09 + r() * 0.06; q.push(cap([0, 0, 0], [Math.cos(a) * l, Math.sin(a) * l, 0], 0.024, 0.014));} q.push(cap([0.01, 0, 0], [0.012, -0.21, 0], 0.022, 0.017), cap([-0.045, 0, 0], [-0.045, -0.15, 0], 0.018, 0.014)); return meshSDF(smin(0.03, ...q), [-0.2, -0.25, -0.04], [0.2, 0.2, 0.04], 0.009);})();
+  return {
+    wall: one((b) => {b.add(block(2.7, 1.0, 0.34, r, 0.05), M(0, 0.5, 0), K.adobe, wc, '#c4785a', id); b.add(block(2.8, 0.13, 0.44, r, 0.03), M(0, 1.03, 0), K.adobe, '#f8e6c6', '#c4785a');}),
+    stool: one((b) => {b.add(cyl(0.21, 0.2, 0.06, 18), M(0, 0.33, 0), K.wood, '#b8713f'); for (let i = 0; i < 3; i++) {const a = i * 2.094 + 0.5; b.add(cyl(0.022, 0.026, 0.33, 7), M(Math.sin(a) * 0.14, 0.16, Math.cos(a) * 0.14), K.wood, '#8a4a2c');}}),
+    door: one((b) => {b.add(arch(1.25, 2.1, 0.05), M(0, 0, 0), K.adobe, '#fbeed2', '#e2c09c'); b.add(arch(0.98, 1.92, 0.1), M(0, 0, 0), K.wood, '#b8763f'); for (const y of [0.45, 1.3]) b.add(new THREE.BoxGeometry(0.92, 0.1, 0.03), M(0, y, 0.115), K.wood, '#7a4327'); b.add(new THREE.TorusGeometry(0.06, 0.014, 6, 14), M(0.33, 0.98, 0.13), K.plain, '#5b5568'); b.add(block(1.5, 0.14, 0.62, r, 0.02), M(0, 0.07, 0.32), K.adobe, '#f0dcb6', '#b98a7c');}),
+    splats: Array.from({length: 5}, () => one((b) => {b.add(splatGeo, null, K.plain, '#8c2c5a');})),
+    figs: Array.from({length: 4}, () => one((b) => {b.add(meshSDF(smin(0.02, ell([0, 0, 0], [0.045, 0.045, 0.045]), cap([0, 0.03, 0], [0, 0.07, 0], 0.018, 0.008)), [-0.06, -0.06, -0.06], [0.06, 0.09, 0.06], 0.008), null, K.plain, '#6b2a5e');})),
+    heap: one((b) => {b.add(meshSDF((x, y, z) => Math.max(smin(0.1, ell([0, 0, 0], [0.42, 0.2, 0.34]), ell([0.2, 0, 0.14], [0.3, 0.11, 0.22]))(x, y, z) + 0.012 * Math.sin(x * 17) * Math.sin(z * 15), -y), [-0.6, -0.02, -0.45], [0.6, 0.3, 0.45], 0.022), null, K.plain, '#fffaf0');}),
+    rag: one((b) => {b.add(meshSDF((x, y, z) => Math.max(ell([0, 0.03, 0], [0.3, 0.1, 0.24])(x, y, z) + 0.022 * Math.sin(x * 19 + z * 8) + 0.012 * Math.sin(z * 27), -y), [-0.36, -0.02, -0.3], [0.36, 0.2, 0.3], 0.013), null, K.plain, '#e2c594');}),
+    sacks: Array.from({length: 6}, () => sack(mat)),
+    loaves: Array.from({length: 4}, () => one((b) => {b.add(loafGeo(0.2), null, K.plain, '#dd9a48');})),
+  };
 }
 export function birds(mat: THREE.Material) {
   const g = new THREE.Group();

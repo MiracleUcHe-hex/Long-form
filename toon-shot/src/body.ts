@@ -81,7 +81,10 @@ export function ankleOf(f: Foot): [number, number] {
 }
 
 // ---------- robe ----------
-export type BodyState = {g: Gait; lean: number; twist: number; fat: number};
+/** seated or crouched legs: hip height, knee height and reach, foot reach, how far the knees fall apart */
+export type Sit = {h: number; ky: number; kz: number; az: number; sp?: number};
+export const SIT = {stool: {h: 0.5, ky: 0.52, kz: 0.40, az: 0.40, sp: 0.05}, floor: {h: 0.19, ky: 0.42, kz: 0.40, az: 0.64, sp: 0.05}, crouch: {h: 0.44, ky: 0.50, kz: 0.36, az: 0.10, sp: 0.08}} satisfies Record<string, Sit>;
+export type BodyState = {g: Gait; lean: number; twist: number; fat: number; sit?: Sit};
 type P2 = [number, number, number]; // y, x, z
 function leg(g: Gait, i: number): P2[] {
   const s = i ? -1 : 1, [ay, az] = ankleOf(g.feet[i]), hy = 0.9 + g.bob, hx = s * 0.075 + g.sway, ax = s * FX, dy = hy - ay, dz = az, L = Math.hypot(dy, dz), h = Math.sqrt(Math.max(0, 0.411 ** 2 - (Math.min(L, 0.82) / 2) ** 2));
@@ -90,7 +93,19 @@ function leg(g: Gait, i: number): P2[] {
 /** cloth follows a soft bow through the knee rather than a hard corner */
 const onLeg = (l: P2[], y: number): [number, number] => {const [a, k, b] = l, t = Math.min(1.05, Math.max(0, (a[0] - y) / (a[0] - b[0]))), q = Math.sin(Math.PI * Math.min(1, t)); return [mix(a[1], b[1], t), mix(a[2], b[2], t) + (k[2] - b[2] / 2) * q * 0.8];};
 /** returns the cloth surface plus the body centre line, used to keep painted seams in place */
-export function robeShape(st: BodyState, grow = 0): {f: F; centre: (y: number) => [number, number]} {
+function sitShape(st: BodyState, q: Sit, grow: number): {f: F; centre: (y: number) => [number, number]; belt: F} {
+  const {fat} = st, cl = Math.cos(st.lean), sl = Math.sin(st.lean), sp = q.sp ?? 0, parts: F[] = [ell([0, q.h, -0.03], [0.21 * fat + grow, 0.16 + grow, 0.17 + grow]), cap([0, q.h, 0.02], [0, q.ky - 0.03, q.kz], 0.13 + grow, 0.10 + grow), cap([0, q.ky - 0.03, q.kz], [0, 0.2, q.az - 0.05], 0.10 + grow, 0.09 + grow)];
+  for (const s of [-1, 1]) parts.push(cap([s * 0.08, q.h, 0], [s * (0.1 + sp), q.ky, q.kz], 0.15 * fat + grow, 0.112 + grow), cap([s * (0.1 + sp), q.ky, q.kz], [s * (FX + sp * 0.7), 0.13, q.az - 0.05], 0.112 + grow, 0.105 + grow));
+  const skirt = smin(0.09, ...parts), hem = Math.min(0.1, q.h - 0.17), local = (x: number, y: number, z: number): V => {const ly = y - q.h, Y = 0.9 + ly * cl + z * sl, Z = -ly * sl + z * cl, c = Math.cos(st.twist), s = Math.sin(st.twist); return [x * c - Z * s, Y, x * s + Z * c];};
+  return {belt: (x, y, z) => Math.abs(local(x, y, z)[1] - 0.97) - 0.045, centre: (y) => [0, y > q.h ? (y - q.h) * sl : mix(0, Math.max(q.kz, q.az) * 0.7, Math.min(1, (q.h - y) / Math.max(0.1, q.h)))],
+    f: (x, y, z) => {
+      const [X, Y, Z] = local(x, y, z), k = Math.min(1, Math.max(0, (1.42 - Y) / 1.34)), rx = fat * (0.165 + 0.02 * Math.sin(k * 3.1) + 0.13 * k * k) + grow, rz = rx * (0.74 + 0.16 * k); let body = Math.max((Math.hypot(X / rx, Z / rz) - 1) * rz, Y - 1.4, 0.86 - Y);
+      if (Y > 1.1) {const sh = cap([Math.sign(X || 1) * 0.15 * fat, 1.345, 0], [0, 1.44, -0.005], 0.078 + grow, 0.085 + grow)(X, Y, Z), h = Math.max(0.12 - Math.abs(body - sh), 0) / 0.12; body = Math.min(body, sh) - h * h * 0.03;}
+      const s = skirt(x, y, z) - (grow ? 0 : 0.007 * Math.sin(x * 34 + z * 9)), h = Math.max(0.11 - Math.abs(body - s), 0) / 0.11; return Math.max(Math.min(body, s) - h * h * 0.0275, hem - y);
+    }};
+}
+export function robeShape(st: BodyState, grow = 0): {f: F; centre: (y: number) => [number, number]; belt?: F} {
+  if (st.sit) return sitShape(st, st.sit, grow);
   const {g, fat} = st, l0 = leg(g, 0), l1 = leg(g, 1), cl = Math.cos(st.lean), sl = Math.sin(st.lean), memo = new Map<number, number[]>();
   const row = (y: number) => {let r = memo.get(y); if (!r) {const a = onLeg(l0, y), b = onLeg(l1, y); r = [a[0], a[1], b[0], b[1]]; memo.set(y, r);} return r;};
   const centre = (y: number): [number, number] => {const w = ss(0.8, 1.1, y), r = row(y); return [mix((r[0] + r[2]) / 2, g.sway * 0.6, w), mix((r[1] + r[3]) / 2, Math.max(0, y - 0.9) * sl, w)];};
