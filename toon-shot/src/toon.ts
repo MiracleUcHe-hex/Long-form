@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 THREE.ColorManagement.enabled = false;
 
-export const K = {plain: 0, adobe: 1, stone: 2, ground: 3, wood: 4, trunk: 5, leaf: 6, cloth: 7, face: 8, window: 9, water: 10, stripes: 11, fire: 12, turban: 13, hand: 14, pave: 15, puff: 16};
+export const K = {plain: 0, adobe: 1, stone: 2, ground: 3, wood: 4, trunk: 5, leaf: 6, cloth: 7, face: 8, window: 9, water: 10, stripes: 11, fire: 12, turban: 13, hand: 14, pave: 15, puff: 16, beard: 17};
 
 export const NOISE = /* glsl */ `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -14,6 +14,7 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 float vn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
  mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float drape(vec2 p){return .5+.30*sin(p.x*2.3+1.4*sin(p.y*1.9+p.x*.7))+.20*sin(p.x*4.1+p.y*1.3+2.);}
 float fbm3(vec3 p){return vn3(p)*.55+vn3(p*2.1+7.)*.3+vn3(p*4.3+3.)*.15;}
 float fbm(vec2 p){return vn(p)*.55+vn(p*2.1+7.)*.3+vn(p*4.3+3.)*.15;}
 `;
@@ -35,14 +36,16 @@ const vert = /* glsl */ `
 #include <shadowmap_pars_vertex>
 attribute vec3 aLoc; attribute vec3 aLN; attribute vec3 aCol; attribute vec3 aCol2; attribute vec2 aTag;
 varying vec3 vLoc,vLN,vC,vC2,vW,vWN; varying vec2 vU; flat out vec2 vTag;
-uniform float uTime;
+uniform float uTime; uniform vec3 uSun;
 void main(){
  vec3 objectNormal=normal;
  #include <defaultnormal_vertex>
  vec3 transformed=position;
  if(aTag.x==6.){float a=uv.y*uv.y; transformed+=vec3(sin(uTime*1.7+position.x*.6),sin(uTime*2.3+position.z*.8)*.6,cos(uTime*1.4+position.y))*a*.07;}
  vec4 worldPosition=modelMatrix*vec4(transformed,1.);
+ vec4 keepW=worldPosition; if(aTag.x==8.||aTag.x==17.)worldPosition.xyz+=normalize(uSun)*.42; // faces ignore the hard shadow of their own nose, hat and hood
  #include <shadowmap_vertex>
+ worldPosition=keepW;
  vLoc=aLoc;vLN=aLN;vC=aCol;vC2=aCol2;vTag=aTag;vU=uv;vW=worldPosition.xyz;vWN=normalize(mat3(modelMatrix)*normal);
  gl_Position=projectionMatrix*viewMatrix*worldPosition;
 }`;
@@ -64,7 +67,7 @@ vec2 brick(vec2 u,vec2 s,float w){u+=(vec2(vn(u*3.),vn(u*3.+9.))-.5)*.05;vec2 g=
 void main(){
  vec3 N=normalize(vWN); if(!gl_FrontFacing&&int(vTag.x+.5)!=6)N=-N;
  vec3 L=normalize(uSun); int k=int(vTag.x+.5);
- vec3 c=vC; float emit=0.; vec2 u=wallUV(vLoc,vLN);
+ bool face=k==8||k==17; vec3 c=vC; float emit=0.; vec2 u=wallUV(vLoc,vLN);
  float n1=fbm3(vLoc*2.2+vTag.y*31.), n2=fbm3(vLoc*7.+vTag.y*17.);
  float dist=length(vW-uCam), fine=1.-smoothstep(14.,30.,dist);
  float scale=1.;
@@ -86,12 +89,27 @@ void main(){
  } else if(k==6){ c=mix(vC,vC2,smoothstep(.25,.9,vU.y)); c*=mix(.9,1.08,step(.5,vU.x));
  } else if(k==7){ // robe: open front, trim, painted folds
   float ang=atan(vLoc.x,vLoc.z), hgt=vLoc.y;
+  if(vU.x>.2&&vU.x<.5){float vd=(hgt-1.255)*.62-abs(vLoc.x)*1.; if(vLoc.z>0.){c=mix(c,vC2,step(0.,vd)); c=mix(c,c*.45,(1.-smoothstep(.003,.007,abs(vd)))*step(1.25,hgt));}}
   if(vU.x>.5){ float wd=mix(.045,.17,smoothstep(1.42,.1,hgt))+.01*sin(hgt*9.); float ax=abs(vLoc.x);
    if(vLoc.z>0.){ float tr=step(ax,wd+.022); c=mix(c,vec3(.98,.80,.38),tr); c=mix(c,vC2,step(ax,wd)); }
    c=mix(c,vec3(.98,.80,.38),step(.13,hgt)*step(hgt,.155)*step(.19,abs(ang)));}
-  float fo=vn(vec2(ang*7.+vTag.y*3.,hgt*1.6)); c*=mix(.86,1.,smoothstep(.36,.40,fo)); c*=mix(1.,.93,smoothstep(.5,.52,n1));
-  c=mix(c,c*.45,(1.-smoothstep(.012,.022,abs(fo-.66)))*smoothstep(1.3,.7,hgt)*step(.4,vn(vec2(ang*3.,hgt*3.)))*.8);
- } else if(k==8){ vec2 q=vec2((vLoc.x+.17)/.34,(vLoc.y+.22)/.38); vec4 m=texture(uMap,q); float fr=smoothstep(-.1,.12,vLN.z); c=mix(vC,m.rgb,fr*m.a); float hair=step(vLoc.z,-.034+.0025*sin(vLoc.y*120.+vLoc.x*60.))*step(-.095+.006*sin(vLoc.x*240.),vLoc.y); vec3 hc=vC2*mix(.80,1.,smoothstep(.3,.36,vn(vec2(atan(vLoc.x,vLoc.z)*16.,vLoc.y*14.)))); c=mix(c,hc,hair); 
+  if(vU.x>.2&&vU.x<.5){float vd=(hgt-1.255)*.62-abs(vLoc.x)*1.; if(vLoc.z>0.){c=mix(c,vC2,step(0.,vd)); c=mix(c,c*.45,(1.-smoothstep(.003,.007,abs(vd)))*step(1.25,hgt));}}
+  if(vU.x>.5){ float wd=mix(.045,.17,smoothstep(1.42,.1,hgt))+.01*sin(hgt*9.); float ax=abs(vLoc.x);
+   if(vLoc.z>0.){ float tr=step(ax,wd+.022); c=mix(c,vec3(.98,.80,.38),tr); c=mix(c,vC2,step(ax,wd)); }
+   c=mix(c,vec3(.98,.80,.38),step(.13,hgt)*step(hgt,.155)*step(.19,abs(ang)));}
+  float seed=vTag.y*37., low=smoothstep(1.15,.35,hgt), ca=ang; float fo=drape(vec2(ca*2.+seed,hgt*.9)); c*=mix(1.,mix(.82,1.,smoothstep(.16,.46,fo)),.35+.65*low);
+  c*=mix(vec3(1.),vec3(1.07,1.05,1.),smoothstep(.62,.92,drape(vec2(ca*2.+seed+4.,hgt*1.3))));
+  float cu=drape(vec2(ca*3.+seed+hgt*1.6,hgt*2.4+seed)); c=mix(c,c*vec3(.52,.42,.50),(1.-smoothstep(.010,.035,abs(cu-.62)))*smoothstep(.70,.80,drape(vec2(ca*2.+3.+seed,hgt*4.)))*.7*(1.-step(.05,vU.x)*step(vU.x,.2)));
+  if(vU.x>.2&&vU.x<.5){float vd=(hgt-1.255)*.62-abs(vLoc.x)*1.; if(vLoc.z>0.){c=mix(c,vC2,step(0.,vd)); c=mix(c,c*.45,(1.-smoothstep(.003,.007,abs(vd)))*step(1.25,hgt));}}
+  if(vU.x>.5){ float wd=mix(.045,.17,smoothstep(1.42,.1,hgt))+.01*sin(hgt*9.); float ax=abs(vLoc.x);
+   if(vLoc.z>0.){ float tr=step(ax,wd+.022); c=mix(c,vec3(.98,.80,.38),tr); c=mix(c,vC2,step(ax,wd)); }
+   c=mix(c,vec3(.98,.80,.38),step(.13,hgt)*step(hgt,.155)*step(.19,abs(ang)));}
+ } else if(k==8){ float wx=mix(vLoc.x,atan(vLoc.x,max(vLoc.z,.001))*.106,smoothstep(.026,.040,abs(vLoc.x))*smoothstep(-.05,-.02,vLoc.y)); vec3 hv=normalize((uCam-modelMatrix[3].xyz)*mat3(modelMatrix)); // seen from the side the eye is redrawn as a profile eye
+  float pe=smoothstep(.74,.95,abs(hv.x))*smoothstep(.022,.032,abs(vLoc.x))*smoothstep(-.03,-.012,vLoc.y)*step(.03,vLoc.z); wx=mix(wx,sign(vLoc.x)*(.035+(.106-vLoc.z)*.95),pe); vec2 q=vec2((wx+.17)/.34,(vLoc.y+.22)/.38); vec4 m=texture(uMap,q); float fr=smoothstep(-.25,.0,vLN.z)*smoothstep(.0,.03,vLoc.z); c=mix(vC,m.rgb,fr*m.a); float hair=step(vLoc.z,-.034+.0025*sin(vLoc.y*120.+vLoc.x*60.))*step(-.095+.006*sin(vLoc.x*240.),vLoc.y); vec3 hc=vC2*mix(.80,1.,smoothstep(.3,.36,vn(vec2(atan(vLoc.x,vLoc.z)*16.,vLoc.y*14.)))); c=mix(c,hc,hair); 
+ } else if(k==17){ // beard: soft mass, a few brushed strands that follow its curve, painted mouth
+  float a=atan(vLoc.x,vLoc.z+.02), y=vLoc.y+.02*sin(a*3.), s=vn(vec2(a*15.+y*5.,y*5.+3.)), s2=vn(vec2(a*34.+y*9.,y*7.+9.));
+  c*=mix(1.10,.86,smoothstep(-.06,-.20,vLoc.y)); c=mix(c,c*.72,smoothstep(.60,.78,s)*.55); c=mix(c,vC2,smoothstep(.76,.86,s2)*smoothstep(-.07,-.12,vLoc.y)*.55);
+  vec4 m=texture(uMap,vec2((vLoc.x+.17)/.34,(vLoc.y+.22)/.38)); c=mix(c,m.rgb,m.a*smoothstep(.1,.3,vLN.z));
  } else if(k==9){ emit=uNight*step(.42,h21(vec2(vTag.y*77.,3.))); c=mix(vC,vec3(1.,.76,.30)*mix(.86,1.05,smoothstep(.3,.8,vU.y)),emit);
  } else if(k==10){ c=mix(vC,vC2,smoothstep(.55,.58,vn(vW.xz*vec2(5.,11.)+uTime*.6)));
  } else if(k==11){ c=mix(vC,vC2,step(.5,fract(vU.x*6.))); c*=mix(.94,1.,step(.45,n1));
@@ -109,29 +127,36 @@ void main(){
 
  if(uPale>0.&&k==8){float y=1.-smoothstep(uPale-.02,uPale+.02,(.17-vLoc.y)/.42+.015*sin(vLoc.x*60.)); c=mix(c,mix(vec3(dot(c,vec3(.34)))*1.1,vec3(.86,.89,.84),.7),y*.92*smoothstep(.10,.30,dot(c,vec3(.34))));}
  if(uFlour.w>0.){ // dusted with flour: thick on top, patchy lower down, features stay readable
-  float cover=1.-smoothstep(uFlour.w*.82,uFlour.w,distance(vW,uFlour.xyz)+(fbm(vW.xz*3.)-.5)*.7); bool body=k==7||k==8||k==13||k==14||k==0; if(!body)cover=k==15?1.-smoothstep(1.3,1.5,distance(vW.xz,uFlour.xz)+(fbm(vW.xz*2.5)-.5)*1.3)*1.:0.; cover*=step(.01,uFlour.w-.4); vec3 q=body?vLoc:vW;
-  float up=clamp(N.y*.5+.5,0.,1.), nz=fbm3(q*(k==8?13.:8.)+vTag.y*9.), a=smoothstep(.02,.05,nz+up*(body?.30:.62)-(body?.60:.66)+(body?.16*smoothstep(.6,1.7,vW.y):0.)); if(k==8||k==14){float lm=smoothstep(.16,.36,dot(c,vec3(.34))); a=mix(vLoc.y<-.06&&k==8?.28*step(.56,nz):0.,max(a*.9,.55),lm);} if(k==13||(k==0&&vW.y>1.2))a=max(a,.45); if(k==7)a=max(a,.16);
+  float cover=1.-smoothstep(uFlour.w*.82,uFlour.w,distance(vW,uFlour.xyz)+(fbm(vW.xz*3.)-.5)*.7); bool body=k==7||face||k==13||k==14||k==0; if(!body)cover=k==15?1.-smoothstep(1.3,1.5,distance(vW.xz,uFlour.xz)+(fbm(vW.xz*2.5)-.5)*1.3)*1.:0.; cover*=step(.01,uFlour.w-.4); vec3 q=body?vLoc:vW;
+  float up=clamp(N.y*.5+.5,0.,1.), nz=fbm3(q*(face?13.:8.)+vTag.y*9.), a=smoothstep(.02,.05,nz+up*(body?.30:.62)-(body?.60:.66)+(body?.16*smoothstep(.6,1.7,vW.y):0.)); if(face||k==14){float lm=smoothstep(.16,.36,dot(c,vec3(.34))); a=mix(k==17?.35*smoothstep(-.10,-.17,vLoc.y):0.,max(a*.4,.5),lm);} if(k==13||(k==0&&vW.y>1.2))a=max(a,.45); if(k==7)a=max(a,.16);
   c=mix(c,vec3(.80,.77,.75)*mix(.92,1.,step(.5,nz)),a*cover*.92); }
  // two hard tones with a brushed edge; shadows tint to plum, never grey
  float wob=(fbm3(vW*3.1)-.5)*.34+(vn3(vW*17.)-.5)*.07;
- if(k==8)wob*=.3;
- float ndl=dot(N,L); float sh=getShadowMask(); if(k==8){ndl=dot(normalize(mix(N,normalize(mat3(modelMatrix)*normalize(vLoc+vec3(0.,.05,.02))),.62)),L); if(vLN.z>.2&&vLoc.y<.05)sh=max(sh,smoothstep(.03,-.0,vLoc.y));}
+ if(face)wob=0.; if(k==14)wob*=.35;
+ float ndl=dot(N,L); float sh=getShadowMask(); vec3 V=normalize(uCam-vW), hN=normalize(mat3(modelMatrix)*normalize(vLoc+vec3(0.,.04,.03))), sN=normalize(mix(N,hN,k==17?.55:.34));
  float lit=smoothstep(.0,.035,ndl-.10+wob)*smoothstep(.46,.54,sh+wob*.35);
- if(k==6)lit=mix(.22,1.,lit); if(k==8)lit=mix(.30,1.,lit);
- vec3 dayL=mix(vec3(.50,.35,.60),vec3(1.03,1.0,.95),lit); dayL=mix(dayL,vec3(1.13,1.09,.98),smoothstep(.80,.82,ndl+wob*.5)*lit*.7);
+ if(k==7)lit=smoothstep(-.06,.14,ndl-.06+wob*.55)*smoothstep(.40,.60,sh+wob*.35);
+ if(k==14)lit=smoothstep(-.10,.32,ndl+wob*.5)*smoothstep(.35,.65,sh);
+ if(k==6)lit=mix(.22,1.,lit);
+ float sl=dot(sN,L); if(face)lit=mix(.16,1.,smoothstep(-.38,.46,sl)*mix(.35,1.,smoothstep(.3,.7,sh))); // skin: one wide, soft turn from light to shade
+ vec3 dayL=mix(vec3(.50,.35,.60),vec3(1.03,1.0,.95),lit); if(!face)dayL=mix(dayL,vec3(1.13,1.09,.98),smoothstep(.80,.82,ndl+wob*.5)*lit*.7);
+ if(face){dayL=mix(vec3(.60,.43,.56),vec3(1.05,1.01,.95),lit); dayL*=1.+vec3(.10,.01,-.05)*smoothstep(.1,.5,lit)*(1.-smoothstep(.5,.95,lit)); dayL+=vec3(.09,.08,.05)*smoothstep(.55,1.,sl);}
  vec3 nightL=mix(vec3(.23,.22,.47),vec3(.44,.50,.86),lit);
  vec3 light=mix(dayL,nightL,uNight);
  // lantern: banded pool of orange light
  vec3 dl=uLampPos-vW; float r=length(dl)/uLampR; float fl=1.+.04*sin(uTime*13.)+.03*sin(uTime*21.);
  float at=(1.-r/fl)+wob*.35; float fac=smoothstep(-.12,.02,dot(N,normalize(dl))+wob*.4);
  float bands=smoothstep(.10,.13,at)*.22+smoothstep(.36,.39,at)*.30+smoothstep(.62,.65,at)*.38;
+ if(face){bands=smoothstep(-.05,.85,1.-r/fl)*.95; fac=smoothstep(-.45,.55,dot(sN,normalize(dl)));}
  light+=vec3(1.18,.66,.30)*bands*fac*uNight;
  if(k==16)light=mix(mix(vec3(.66,.60,.78),vec3(1.02,.97,.92),lit),vec3(1.03,.98,.92),.25);
+ if(k==8){ // the nose gets a drawn contour where it turns away from us
+  float nm=smoothstep(.112,.124,vLoc.z)*smoothstep(.034,.026,abs(vLoc.x))*smoothstep(-.066,-.056,vLoc.y)*smoothstep(.03,.0,vLoc.y); c=mix(c,vec3(.24,.08,.14),nm*(1.-smoothstep(.10,.26,dot(N,V)))*.85);}
  vec3 o=mix(c*light,c,emit);
  // aerial haze
  float hz=smoothstep(15.,62.,dist); vec3 hc=mix(vec3(.98,.86,.76),vec3(.24,.30,.62),uNight);
  o=mix(o,hc,hz*.62*(1.-emit*.7));
- oCol=vec4(o,1.); oNrm=vec4(normalize(mat3(viewMatrix)*N)*.5+.5,vTag.y);
+ oCol=vec4(o,1.); oNrm=vec4(normalize(mat3(viewMatrix)*N)*.5+.5,k==7?-vTag.y:vTag.y);
 }`;
 
 export function toonMaterial(map?: THREE.Texture) {
@@ -180,7 +205,7 @@ void main(){
  float w=uInk*mix(1.35,.55,smoothstep(2.,24.,z))*(.75+.6*vn(uv*vec2(20.,34.)));
  vec4 n0=texture2D(tN,e); float zmin=z; float eg=0.;
  for(int i=0;i<8;i++){float a=float(i)*.785398; vec2 o=vec2(cos(a),sin(a))*uPx*w; vec4 n=texture2D(tN,e+o); float zz=lin(e+o); zmin=min(zmin,zz);
-  float idd=step(.002,abs(n.a-n0.a)); float dz=abs(zz-z)/min(zz,z); float nn=1.-dot(n.xyz*2.-1.,n0.xyz*2.-1.);
+  float idd=step(.0031,abs(n.a-n0.a)); float dz=abs(zz-z)/min(zz,z); float nn=1.-dot(n.xyz*2.-1.,n0.xyz*2.-1.); nn-=.42*step(n.a,-.001)*step(n0.a,-.001); // cloth flows: no line at every bend
   float ds=smoothstep(.05,.12,dz); eg=max(eg,max(idd*step(.0008,dz+nn*.02),max(ds,smoothstep(.45,.8,nn)*step(z,30.)*.85)));}
  float far=smoothstep(16.,60.,zmin); vec3 ink=mix(vec3(.17,.06,.17),vec3(.05,.03,.14),uNight); ink=mix(ink,mix(vec3(.72,.55,.58),vec3(.12,.15,.40),uNight),far*.8);
  col=mix(col,ink,eg*mix(.95,.45,far));
@@ -193,7 +218,7 @@ const outFrag = /* glsl */ `
 varying vec2 vUv; uniform sampler2D tC,tD,tN; uniform vec3 uMove; uniform mat4 uIPV,uPrev; uniform vec2 uPx; uniform float uTime,uNight,uBlur;
 ${NOISE}
 void main(){
- float d=texture2D(tD,vUv).x; vec4 w=uIPV*vec4(vec3(vUv,d)*2.-1.,1.); vec4 p=uPrev*vec4(w.xyz/w.w-uMove*step(1.,texture2D(tN,vUv).a)*step(d,.99999),1.);
+ float d=texture2D(tD,vUv).x; vec4 w=uIPV*vec4(vec3(vUv,d)*2.-1.,1.); vec4 p=uPrev*vec4(w.xyz/w.w-uMove*step(1.,abs(texture2D(tN,vUv).a))*step(d,.99999),1.);
  vec2 v=(vUv-(p.xy/p.w*.5+.5))*uBlur; float l=length(v); v*=min(1.,.30/max(l,1e-5));
  vec3 c=vec3(0.); if(l<.0025)c=texture2D(tC,vUv).rgb; else {float s=0.; float j=h21(vUv*917.); for(int i=0;i<28;i++){float t=(float(i)+j)/28.-.5; c+=texture2D(tC,clamp(vUv+v*t,.001,.999)).rgb;s+=1.;} c/=s;}
  // grade: warmth, gentle contrast, paper tooth, vignette

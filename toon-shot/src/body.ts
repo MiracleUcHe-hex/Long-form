@@ -84,7 +84,7 @@ export function ankleOf(f: Foot): [number, number] {
 /** seated or crouched legs: hip height, knee height and reach, foot reach, how far the knees fall apart */
 export type Sit = {h: number; ky: number; kz: number; az: number; sp?: number};
 export const SIT = {stool: {h: 0.5, ky: 0.52, kz: 0.40, az: 0.40, sp: 0.05}, floor: {h: 0.19, ky: 0.42, kz: 0.40, az: 0.64, sp: 0.05}, crouch: {h: 0.44, ky: 0.50, kz: 0.36, az: 0.10, sp: 0.08}} satisfies Record<string, Sit>;
-export type BodyState = {g: Gait; lean: number; twist: number; fat: number; sit?: Sit};
+export type BodyState = {hem?: number; g: Gait; lean: number; twist: number; fat: number; sit?: Sit};
 type P2 = [number, number, number]; // y, x, z
 function leg(g: Gait, i: number): P2[] {
   const s = i ? -1 : 1, [ay, az] = ankleOf(g.feet[i]), hy = 0.9 + g.bob, hx = s * 0.075 + g.sway, ax = s * FX, dy = hy - ay, dz = az, L = Math.hypot(dy, dz), h = Math.sqrt(Math.max(0, 0.411 ** 2 - (Math.min(L, 0.82) / 2) ** 2));
@@ -99,13 +99,14 @@ function sitShape(st: BodyState, q: Sit, grow: number): {f: F; centre: (y: numbe
   const skirt = smin(0.09, ...parts), hem = Math.min(0.1, q.h - 0.17), local = (x: number, y: number, z: number): V => {const ly = y - q.h, Y = 0.9 + ly * cl + z * sl, Z = -ly * sl + z * cl, c = Math.cos(st.twist), s = Math.sin(st.twist); return [x * c - Z * s, Y, x * s + Z * c];};
   return {belt: (x, y, z) => Math.abs(local(x, y, z)[1] - 0.97) - 0.045, centre: (y) => [0, y > q.h ? (y - q.h) * sl : mix(0, Math.max(q.kz, q.az) * 0.7, Math.min(1, (q.h - y) / Math.max(0.1, q.h)))],
     f: (x, y, z) => {
-      const [X, Y, Z] = local(x, y, z), k = Math.min(1, Math.max(0, (1.42 - Y) / 1.34)), rx = fat * (0.165 + 0.02 * Math.sin(k * 3.1) + 0.13 * k * k) + grow, rz = rx * (0.74 + 0.16 * k); let body = Math.max((Math.hypot(X / rx, Z / rz) - 1) * rz, Y - 1.4, 0.86 - Y);
-      if (Y > 1.1) {const sh = cap([Math.sign(X || 1) * 0.15 * fat, 1.345, 0], [0, 1.44, -0.005], 0.078 + grow, 0.085 + grow)(X, Y, Z), h = Math.max(0.12 - Math.abs(body - sh), 0) / 0.12; body = Math.min(body, sh) - h * h * 0.03;}
+      const [X, Y, Z] = local(x, y, z), k = Math.min(1, Math.max(0, (1.42 - Y) / 1.34)), rx = fat * (0.160 + 0.012 * Math.sin(k * 3.1) + 0.115 * k * k) * (1 - 0.42 * ss(1.24, 1.42, Y)) + grow, rz = rx * (0.74 + 0.16 * k); let body = Math.max((Math.hypot(X / rx, Z / rz) - 1) * rz, Y - 1.425, 0.86 - Y);
+      if (Y > 1.1) {const sh = smin(0.05, cap([Math.sign(X || 1) * 0.152 * fat, 1.318, 0], [Math.sign(X || 1) * 0.03, 1.392, -0.012], 0.071 + grow, 0.060 + grow))(X, Y, Z), h = Math.max(0.12 - Math.abs(body - sh), 0) / 0.12; body = Math.min(body, sh) - h * h * 0.03;}
       const s = skirt(x, y, z) - (grow ? 0 : 0.007 * Math.sin(x * 34 + z * 9)), h = Math.max(0.11 - Math.abs(body - s), 0) / 0.11; return Math.max(Math.min(body, s) - h * h * 0.0275, hem - y);
     }};
 }
 export function robeShape(st: BodyState, grow = 0): {f: F; centre: (y: number) => [number, number]; belt?: F} {
   if (st.sit) return sitShape(st, st.sit, grow);
+  const hem = st.hem ?? 0.125;
   const {g, fat} = st, l0 = leg(g, 0), l1 = leg(g, 1), cl = Math.cos(st.lean), sl = Math.sin(st.lean), memo = new Map<number, number[]>();
   const row = (y: number) => {let r = memo.get(y); if (!r) {const a = onLeg(l0, y), b = onLeg(l1, y); r = [a[0], a[1], b[0], b[1]]; memo.set(y, r);} return r;};
   const centre = (y: number): [number, number] => {const w = ss(0.8, 1.1, y), r = row(y); return [mix((r[0] + r[2]) / 2, g.sway * 0.6, w), mix((r[1] + r[3]) / 2, Math.max(0, y - 0.9) * sl, w)];};
@@ -118,12 +119,12 @@ export function robeShape(st: BodyState, grow = 0): {f: F; centre: (y: number) =
       const a = Math.atan2(x - (ax + bx) / 2, z - (az + bz) / 2), fold = (Math.sin(a * 7 + 1 + g.sway * 20) * 0.016 + Math.sin(a * 12 + 2) * 0.008) * h * h;
       sk = Math.hypot(x - ax - ex * t, z - az - ez * t) - (0.136 + 0.045 * h) * fat - grow - fold;
     }
-    if (w > 0) {const k = Math.min(1, Math.max(0, (1.42 - Y) / 1.34)), rx = fat * (0.165 + 0.02 * Math.sin(k * 3.1) + 0.13 * k * k) + grow, rz = rx * (0.74 + 0.16 * k); to = (Math.hypot(X / rx, Z / rz) - 1) * rz;}
-    let body = Math.max(w <= 0 ? sk : w >= 1 ? to : mix(sk, to, w), Y - 1.4);
-    if (Y > 1.1) {const sh = cap([Math.sign(X || 1) * 0.15 * fat, 1.345, 0], [0, 1.44, -0.005], 0.078 + grow, 0.085 + grow)(X, Y, Z), q = Math.max(0.12 - Math.abs(body - sh), 0) / 0.12; body = Math.min(body, sh) - q * q * 0.03;}
-    return Math.max(body, 0.125 + 0.012 * Math.sin(Math.atan2(x, z) * 7) - y);
+    if (w > 0) {const k = Math.min(1, Math.max(0, (1.42 - Y) / 1.34)), rx = fat * (0.160 + 0.012 * Math.sin(k * 3.1) + 0.115 * k * k) * (1 - 0.42 * ss(1.24, 1.42, Y)) + grow, rz = rx * (0.74 + 0.16 * k); to = (Math.hypot(X / rx, Z / rz) - 1) * rz;}
+    let body = Math.max(w <= 0 ? sk : w >= 1 ? to : mix(sk, to, w), Y - 1.425);
+    if (Y > 1.1) {const sh = smin(0.05, cap([Math.sign(X || 1) * 0.152 * fat, 1.318, 0], [Math.sign(X || 1) * 0.03, 1.392, -0.012], 0.071 + grow, 0.060 + grow))(X, Y, Z), q = Math.max(0.12 - Math.abs(body - sh), 0) / 0.12; body = Math.min(body, sh) - q * q * 0.03;}
+    return Math.max(body, hem + 0.010 * Math.sin(Math.atan2(x, z) * 5 + 1) - y);
   };
   return {f, centre};
 }
-/** slipper with ankle; origin on the ground below the ankle, toe +z */
-export const shoeSDF: F = (x, y, z) => Math.max(smin(0.03, ell([0, 0.04, 0.045], [0.047, 0.042, 0.115]), ell([0, 0.05, 0.13], [0.034, 0.03, 0.062]), cap([0, 0.05, 0], [0, 0.25, 0], 0.043, 0.047))(x, y, z), 0.002 - y);
+/** foot and shin; origin on the ground below the ankle, toe +z */
+export const shoeSDF: F = (x, y, z) => Math.max(smin(0.03, ell([0, 0.036, 0.040], [0.044, 0.038, 0.108]), ell([0, 0.034, 0.122], [0.038, 0.026, 0.050]), cap([0, 0.05, -0.004], [0, 0.20, -0.012], 0.035, 0.046), cap([0, 0.20, -0.012], [0, 0.36, 0], 0.046, 0.050))(x, y, z), 0.002 - y);

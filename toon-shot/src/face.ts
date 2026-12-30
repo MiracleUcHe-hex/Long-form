@@ -22,69 +22,90 @@ export const MOOD = {
 } satisfies Record<string, Face>;
 export const mixFace = (a: Face, b: Face, t: number) => Object.fromEntries((Object.keys(FACE) as (keyof Face)[]).map((k) => [k, a[k] + (b[k] - a[k]) * t])) as Face;
 
-const S = 1024, X = (x: number) => ((x + 0.17) / 0.34) * S, Y = (y: number) => (1 - (y + 0.22) / 0.38) * S, INK = '#3a1626';
+const S = 1024, X = (x: number) => ((x + 0.17) / 0.34) * S, Y = (y: number) => (1 - (y + 0.22) / 0.38) * S, INK = '#33131f';
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 type G = CanvasRenderingContext2D;
-const line = (g: G, col: string, w: number, ...p: number[]) => {if (p.length < 6) return; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo(p[2], p[3], p[4], p[5]); g.stroke();};
-const merged = (f: Face): Face => ({...f, corner: clamp(f.corner + f.smile * 0.85, -1.1, 1.1), wide: f.wide + f.smile * 0.25 - f.mouth * 0.12, lidL: clamp(f.lidL + f.smile * 0.35, -0.5, 1), browIn: f.browIn + f.brow * 0.7, browOut: f.browOut + f.brow * 0.8, open: clamp(f.open + f.mouth * 0.55, 0, 1.1), blush: clamp(f.blush + 0.35)});
+const merged = (f: Face): Face => ({...f, corner: clamp(f.corner + f.smile * 0.85, -1.1, 1.1), wide: f.wide + f.smile * 0.25 - f.mouth * 0.12, lidL: clamp(f.lidL + f.smile * 0.35, -0.5, 1), browIn: f.browIn + f.brow * 0.7, browOut: f.browOut + f.brow * 0.8, open: clamp(f.open + f.mouth * 0.55, 0, 1.1), blush: clamp(f.blush + 0.25)});
+/** brush stroke through three points: thin at both ends, w at the middle */
+const stroke = (g: G, col: string, w: number, x0: number, y0: number, cx: number, cy: number, x1: number, y1: number) => {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = (-dy / L) * w, ny = (dx / L) * w;
+  g.fillStyle = col; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx - nx, cy - ny, x1, y1); g.quadraticCurveTo(cx + nx, cy + ny, x0, y0); g.fill();
+};
+/** soft airbrushed patch */
+const glow = (g: G, rgb: string, a: number, x: number, y: number, rx: number, ry: number, rot = 0) => {
+  if (a <= 0.004) return; g.save(); g.translate(x, y); g.rotate(rot); g.scale(1, ry / rx); const q = g.createRadialGradient(0, 0, 0, 0, 0, rx); q.addColorStop(0, `rgba(${rgb},${a})`); q.addColorStop(0.45, `rgba(${rgb},${a * 0.62})`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore();
+};
 
-export type Paint = {skin: string; brow: string; lashes?: boolean; lip?: string; old?: number; bearded: boolean};
+export type Paint = {skin: string; brow: string; lashes?: boolean; lip?: string; eye?: number; old?: number; bearded: boolean};
 export function drawFace(g: G, p: Paint, f0: Face, time = 0) {
-  const f = merged(f0), old = p.old ?? 0.3; g.globalAlpha = 1; g.clearRect(0, 0, S, S); g.fillStyle = p.skin; g.fillRect(0, 0, S, S); g.lineCap = g.lineJoin = 'round';
-  const crease = (a: number) => `rgba(98,34,46,${clamp(a, 0, 0.85)})`;
+  const f = merged(f0), old = p.old ?? 0.3, es = p.eye ?? 1; g.globalAlpha = 1; g.clearRect(0, 0, S, S); g.fillStyle = p.skin; g.fillRect(0, 0, S, S); g.lineCap = g.lineJoin = 'round';
+  const crease = (a: number) => `rgba(92,32,40,${clamp(a, 0, 0.8)})`, SH = '104,34,58', WARM = '214,78,48', LT = '255,214,160';
+  // painted form: everything here is airbrushed, never an edge
+  glow(g, LT, 0.20, X(0), Y(0.095), 170, 80); glow(g, SH, 0.20, X(0), Y(0.150), 420, 90);
+  glow(g, WARM, 0.22, X(0), Y(-0.036), 74, 56); glow(g, LT, 0.26, X(0.002), Y(0.0), 20, 90); glow(g, LT, 0.30, X(0.004), Y(-0.030), 24, 20);
   for (const s of [-1, 1]) {
-    g.fillStyle = `rgba(214,82,54,${0.16 + 0.24 * f.blush})`; g.beginPath(); g.ellipse(X(s * 0.064), Y(-0.022) - Math.max(0, f.corner) * 10, 74, 44, s * 0.3, 0, 7); g.fill();
-    g.fillStyle = 'rgba(120,46,58,.25)'; g.beginPath(); g.ellipse(X(s * 0.045), Y(0.026), 94, 54, 0, 0, 7); g.fill();
+    glow(g, SH, 0.34, X(s * 0.040), Y(0.030), 104, 60); glow(g, SH, 0.26, X(s * 0.024), Y(0.012), 34, 80, s * 0.15); glow(g, SH, 0.20 + old * 0.12, X(s * 0.045), Y(-0.010), 84, 26);
+    glow(g, WARM, 0.16 + 0.22 * f.blush, X(s * 0.066), Y(-0.030) - Math.max(0, f.corner) * 10, 100, 66, s * 0.3); glow(g, LT, 0.20, X(s * 0.058), Y(-0.010) - Math.max(0, f.corner) * 10, 56, 24, s * -0.2);
+    glow(g, SH, 0.22, X(s * 0.030), Y(-0.052), 40, 26); glow(g, SH, 0.20, X(s * 0.098), Y(-0.07), 60, 150);
   }
+  if (!p.bearded) {glow(g, SH, 0.22, X(0), Y(-0.119), 70, 22); glow(g, SH, 0.16, X(0), Y(-0.062), 26, 26); glow(g, LT, 0.16, X(0), Y(-0.133), 50, 26);}
   for (const s of [-1, 1]) {
-    const cx = X(s * 0.046), cy = Y(0.018), w = 74, k = (v: number) => cx + s * v; // k<0 is the inner corner
-    const o = 44 * Math.max(0.03, f.lidU * (1 - f.blink)) * (1 - Math.max(0, f.lidL) * 0.12), hi = o * (1.3 + f.lidTilt * 0.55), ho = o * (1.3 - f.lidTilt * 0.55), low = 27 * (1 - f.lidL * 0.85) * (1 - f.blink), ci = cy + 5 - f.lidTilt * 5, co = cy + 2 + f.lidTilt * 10;
+    const cx = X(s * 0.0435), cy = Y(0.013), w = 61 * es, k = (v: number) => cx + s * v; // k<0 is the inner corner
+    const o = 31 * es * es * Math.max(0.02, f.lidU * (1 - f.blink)) * (1 - Math.max(0, f.lidL) * 0.12), hi = o * (1.22 + f.lidTilt * 0.5), ho = o * (1.38 - f.lidTilt * 0.5), low = 19 * es * (1 - f.lidL * 0.8) * (1 - f.blink), ci = cy + 7 - f.lidTilt * 5, co = cy - 3 + f.lidTilt * 10;
     const bend = Math.max(0, f.lidL - 0.6) * 24 * (1 - f.blink); // laughing eyes arch upward
-    const lid = new Path2D(); lid.moveTo(k(-w), ci); lid.bezierCurveTo(k(-w * 0.5), cy - hi - bend, k(w * 0.5), cy - ho - bend, k(w), co); lid.bezierCurveTo(k(w * 0.42), cy + low * 1.25 - bend * 1.2, k(-w * 0.42), cy + low * 1.25 - bend * 1.2, k(-w), ci);
-    g.fillStyle = '#fff6e6'; g.fill(lid); g.save(); g.clip(lid);
-    const ix = cx + f.gazeX * 26, iy = cy - 7 - f.gazeY * 16, pr = 16 * f.pupil, ir = 33 * (0.82 + 0.18 * f.pupil);
-    g.fillStyle = '#6b3417'; g.beginPath(); g.arc(ix, iy, ir, 0, 7); g.fill(); g.fillStyle = '#a45a26'; g.beginPath(); g.arc(ix, iy + 8, ir * 0.64, 0, 7); g.fill(); g.fillStyle = '#1c0a12'; g.beginPath(); g.arc(ix, iy, pr, 0, 7); g.fill();
-    g.fillStyle = 'rgba(88,40,80,.35)'; g.fillRect(cx - w, cy - 90, w * 2, 90 - o * 0.55); g.fillStyle = '#fff'; g.beginPath(); g.arc(ix - 10, iy - 10, 7.5, 0, 7); g.fill();
-    if (f.tear > 0.05) {g.fillStyle = `rgba(196,236,250,${0.85 * clamp(f.tear * 2)})`; g.beginPath(); g.ellipse(cx, cy + low * 0.92 - bend, w * 0.9, 11, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(ix + 13, iy + 9, 6, 0, 7); g.fill();}
+    const lid = new Path2D(); lid.moveTo(k(-w), ci); lid.bezierCurveTo(k(-w * 0.55), cy - hi - bend, k(w * 0.4), cy - ho - bend, k(w), co); lid.bezierCurveTo(k(w * 0.5), cy + low * 1.3 - bend * 1.2, k(-w * 0.42), cy + low * 1.3 - bend * 1.2, k(-w), ci);
+    // heavy lid above the eye
+    const cr = 17 + 6 * f.lidU; g.fillStyle = `rgba(${SH},.16)`; g.beginPath(); g.moveTo(k(-w), ci); g.bezierCurveTo(k(-w * 0.55), cy - hi - bend - cr, k(w * 0.4), cy - ho - bend - cr, k(w + 6), co + 2); g.bezierCurveTo(k(w * 0.4), cy - ho - bend, k(-w * 0.55), cy - hi - bend, k(-w), ci); g.fill();
+    g.fillStyle = '#f7eadb'; g.fill(lid); g.save(); g.clip(lid);
+    const ix = cx + f.gazeX * 24, iy = cy - 4 - f.gazeY * 12, pr = 12.5 * es * f.pupil, ir = 25 * es * (0.84 + 0.16 * f.pupil);
+    glow(g, SH, 0.35, k(-w), cy, 34, 34); glow(g, SH, 0.30, k(w), cy, 34, 34);
+    g.fillStyle = '#4a2212'; g.beginPath(); g.arc(ix, iy, ir, 0, 7); g.fill(); glow(g, '186,104,46', 0.95, ix, iy + 8, 22, 18); g.fillStyle = '#170810'; g.beginPath(); g.arc(ix, iy, pr, 0, 7); g.fill();
+    const top = Math.min(cy - o, iy - 8); const sh = g.createLinearGradient(0, top - 4, 0, top + 26); sh.addColorStop(0, 'rgba(60,20,50,.62)'); sh.addColorStop(1, 'rgba(60,20,50,0)'); g.fillStyle = sh; g.fillRect(cx - w, cy - 90, w * 2, 130);
+    g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(ix - 8, iy - 7, 5.2, 0, 7); g.fill();
+    if (f.tear > 0.05) {g.fillStyle = `rgba(206,238,250,${0.8 * clamp(f.tear * 2)})`; g.beginPath(); g.ellipse(cx, cy + low * 0.98 - bend, w * 0.86, 7, 0, 0, 7); g.fill();}
     g.restore();
-    // lids
-    g.strokeStyle = INK; g.lineWidth = 11 + (p.lashes ? 4 : 0); g.beginPath(); g.moveTo(k(-w), ci); g.bezierCurveTo(k(-w * 0.5), cy - hi - bend, k(w * 0.5), cy - ho - bend, k(w + 9), co + 4); g.stroke(); if (p.lashes) line(g, INK, 8, k(w - 4), co - 2, k(w + 14), co - 6, k(w + 26), co - 20);
-    line(g, INK, 4, k(w * 0.72), cy + low * 0.55 + 2 - bend * 0.8, cx, cy + low * 1.3 - bend * 1.2, k(-w * 0.72), cy + low * 0.55 + 2 - bend * 0.8);
-    line(g, crease(0.45 + 0.3 * f.lidTilt), 5, k(-w * 0.8), cy - 26 - hi * 0.35, cx, cy - 34 - o * 0.95 - bend, k(w * 0.86), cy - 22 - ho * 0.35);
-    line(g, crease(old * 0.7 + 0.25 * Math.abs(f.lidTilt) + f.tear * 0.3), 5, k(-w * 0.55), cy + 44, cx, cy + 60, k(w * 0.6), cy + 40);
-    const feet = clamp(old * 0.8 + Math.max(0, f.lidL) * 0.7); for (const q of [-1, 0, 1]) line(g, crease(feet), 5, k(w + 22), cy + 4 + q * 12, k(w + 34), cy + 3 + q * 17, k(w + 40 + feet * 14), cy + 4 + q * 25);
-    // brow: thick inner end, tapering tail
-    const sk = s > 0 ? f.skew : -f.skew * 0.45, bi = cy - 88 - (f.browIn + sk * 0.55) * 27, bo = cy - 80 - (f.browOut + sk) * 27, xi = -60 - f.pinch * 16, arch = 34 - Math.abs(f.browIn - f.browOut) * 11 + Math.max(0, sk) * 14, mid = (bi + bo) / 2 - arch;
-    g.fillStyle = p.brow; g.beginPath(); g.moveTo(k(xi), bi - 9); g.quadraticCurveTo(k(12), mid - 14, k(96), bo + 8); g.quadraticCurveTo(k(14), mid + 24, k(xi + 3), bi + 22); g.closePath(); g.fill(); g.strokeStyle = INK; g.lineWidth = 4.5; g.stroke();
-    // furrow, nose wing, smile/frown fold
-    if (f.pinch > 0.05) line(g, crease(f.pinch * 0.9), 7, X(s * 0.0085), bi + 2, X(s * 0.0065), bi + 28, X(s * 0.0125), bi + 52);
-    const wing = f.clench * 8 + Math.max(0, -f.browIn) * 4; line(g, crease(0.7), 6, X(s * 0.032), Y(-0.026) - wing, X(s * 0.046), Y(-0.045) - wing, X(s * 0.026), Y(-0.05));
-    const fold = clamp(0.3 + old * 0.4 + Math.abs(f.corner) * 0.4); line(g, crease(fold), 7, X(s * 0.044), Y(-0.03), X(s * (0.076 + Math.max(0, f.corner) * 0.012)), Y(-0.048), X(s * 0.08), Y(-0.09));
-    if (f.tear > 0.05) for (const [dx, sp, off] of [[-26, 0.55, 0], [22, 0.42, 0.5]]) { // streak plus a rolling drop
-      const x0 = k(dx), y0 = cy + low + 4 - bend, L = 215 * clamp(f.tear * 1.3 - off * 0.5); if (L < 6) continue; const x1 = k(dx + 12);
-      line(g, 'rgba(70,110,150,.55)', 19, x0, y0, k(dx - 4), y0 + L * 0.5, x1, y0 + L); line(g, '#c9effb', 13, x0, y0, k(dx - 4), y0 + L * 0.5, x1, y0 + L); line(g, '#ffffff', 4, x0 - 3, y0 + 4, k(dx - 4) - 3, y0 + L * 0.5, x1 - 3, y0 + L * 0.9);
-      const q = (time * sp + off) % 1, yy = y0 + L * q * q; g.fillStyle = '#dff6fd'; g.strokeStyle = 'rgba(70,110,150,.8)'; g.lineWidth = 4; g.beginPath(); g.ellipse(k(dx + 12 * q - 2), yy, 13, 18, 0, 0, 7); g.fill(); g.stroke();
+    // lash line: a brush stroke, thickest over the outer half
+    const lw = p.lashes ? 13 : 9.5; g.fillStyle = INK; g.beginPath(); g.moveTo(k(-w - 3), ci + 2); g.bezierCurveTo(k(-w * 0.55), cy - hi - bend - lw * 0.55, k(w * 0.4), cy - ho - bend - lw, k(w + (p.lashes ? 19 : 11)), co - (p.lashes ? 7 : 0)); g.bezierCurveTo(k(w * 0.55), cy - ho - bend + lw * 0.55, k(-w * 0.55), cy - hi - bend + lw * 0.35, k(-w - 3), ci + 2); g.fill();
+    if (f.blink > 0.6 || f.lidU * (1 - f.blink) < 0.15) stroke(g, INK, 5, k(-w), ci, cx, cy + 10 - bend * 1.6, k(w + 4), co + 2);
+    stroke(g, crease(0.65), 2.6, k(-w * 0.7), cy + low * 0.62 + 3 - bend * 0.8, cx, cy + low * 1.45 + 2 - bend * 1.2, k(w * 0.8), cy + low * 0.5 + 2 - bend * 0.8);
+    stroke(g, crease(0.6 + 0.2 * f.lidTilt), 3.4, k(-w * 0.82), cy - 14 - hi * 0.5, cx, cy - 20 - o * 1.25 - bend - 14, k(w * 1.12), cy - 10 - ho * 0.42);
+    stroke(g, crease(old * 0.75 + 0.2 * Math.abs(f.lidTilt) + f.tear * 0.3), 3.2, k(-w * 0.62), cy + 32, cx, cy + 49, k(w * 0.72), cy + 30);
+    const feet = clamp(old * 0.7 + Math.max(0, f.lidL) * 0.6); for (const q of [-1, 0, 1]) stroke(g, crease(feet * 0.8), 2.4, k(w + 18), cy + 2 + q * 7, k(w + 28), cy + 1 + q * 12, k(w + 34 + feet * 14), cy + 2 + q * 19);
+    // brow: one curved, tapering brush shape with a slightly ragged edge
+    const sk = s > 0 ? f.skew : -f.skew * 0.45, bi = cy - 60 * (0.6 + 0.4 * es) - (f.browIn + sk * 0.55) * 24, bo = cy - 54 * (0.6 + 0.4 * es) - (f.browOut + sk) * 24, xi = -57 - f.pinch * 12, arch = 30 - Math.abs(f.browIn - f.browOut) * 8 + Math.max(0, sk) * 12, mid = (bi + bo) / 2 - arch, th = p.lashes ? 0.72 : es > 1 ? 0.85 : 1.42;
+    g.fillStyle = p.brow; g.beginPath(); g.moveTo(k(xi), bi + 9 * th); g.bezierCurveTo(k(xi - 5), bi - 13 * th, k(xi + 26), bi - 21 * th - arch * 0.35, k(6), mid - 13 * th); g.bezierCurveTo(k(48), mid - 6 * th, k(76), bo - 7, k(100), bo + 13); g.bezierCurveTo(k(68), bo + 5, k(44), mid + 17 * th, k(4), mid + 15 * th); g.bezierCurveTo(k(xi + 34), bi + 10 * th - arch * 0.2, k(xi + 14), bi + 17 * th, k(xi), bi + 9 * th); g.fill();
+    for (let i = 0; i < 6; i++) stroke(g, p.brow, 2.4, k(xi + 4 + i * 6), bi + 10 * th - i * 2.4, k(xi + 2 + i * 7), bi - 10 * th - i * 4, k(xi + 14 + i * 9), bi - 19 * th - i * 4.6);
+    if (f.pinch > 0.05) stroke(g, crease(f.pinch * 0.85), 4, X(s * 0.0085), bi - 2, X(s * 0.0055), bi + 24, X(s * 0.0115), bi + 46);
+    // nostril and wing, cheek fold
+    const wing = f.clench * 8 + Math.max(0, -f.browIn) * 4, nw = p.lashes ? 0.78 : 1; g.fillStyle = 'rgba(62,16,28,.78)'; g.beginPath(); g.ellipse(X(s * 0.0115 * nw), Y(-0.0495) - wing * 0.5, 9.5 * nw, 4.2, s * -0.35, 0, 7); g.fill();
+    stroke(g, crease(0.72), 3.6, X(s * 0.0285 * nw), Y(-0.027) - wing, X(s * 0.0425 * nw), Y(-0.043) - wing, X(s * 0.0255 * nw), Y(-0.0505) - wing * 0.4);
+    const fold = clamp(Math.min(0.1, old * 0.4) + old * 0.42 + Math.abs(f.corner) * (es > 1 ? 0.14 : 0.3)); stroke(g, crease(fold), 4.2, X(s * 0.042), Y(-0.034), X(s * (0.070 + Math.max(0, f.corner) * 0.012)), Y(-0.050), X(s * 0.070), Y(-0.086)); glow(g, SH, fold * 0.22, X(s * 0.064), Y(-0.060), 34, 60, s * -0.3);
+    if (old > 0.35) for (const q of [0, 1]) stroke(g, crease((old - 0.3) * 0.5), 2.2, X(s * (0.076 + q * 0.006)), Y(-0.022 - q * 0.007), X(s * (0.083 + q * 0.005)), Y(-0.027 - q * 0.007), X(s * (0.089 + q * 0.004)), Y(-0.034 - q * 0.007));
+    if (f.tear > 0.05) for (const [dx, sp, off] of [[4, 0.5, s * 0.2 + 0.2]]) { // one clear wet trail each, with a rolling drop
+      const x0 = k(dx), y0 = cy + low + 2 - bend, L = 150 * clamp(f.tear * 1.2 - 0.1); if (L < 8) continue; const x1 = k(dx + 12);
+      g.lineWidth = 10; g.strokeStyle = 'rgba(232,240,240,.34)'; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(k(dx - 3), y0 + L * 0.5, x1, y0 + L); g.stroke(); g.lineWidth = 2.2; g.strokeStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.moveTo(x0 - 2, y0 + 3); g.quadraticCurveTo(k(dx - 3) - 2, y0 + L * 0.5, x1 - 2, y0 + L * 0.92); g.stroke();
+      const q = (time * sp + off) % 1, yy = y0 + 10 + L * q * q, qx = k(dx + 12 * q - 2); g.fillStyle = 'rgba(80,110,150,.55)'; g.beginPath(); g.ellipse(qx, yy + 1.5, 12, 17, 0, 0, 7); g.fill(); g.fillStyle = '#e4f6fd'; g.beginPath(); g.ellipse(qx, yy, 10, 15, 0, 0, 7); g.fill();
     }
   }
-  const lift = (f.browIn + f.browOut) / 2, fore = clamp(old * 0.5 + Math.max(0, lift, f.browIn * 0.8) * 0.75); // forehead lines bow with the brows
-  for (const q of [0, 1, 2]) line(g, crease(fore * (1 - q * 0.2)), 6, X(-0.05 + q * 0.008), Y(0.086 + q * 0.0115) - f.browOut * 8, X(0), Y(0.092 + q * 0.0115) - f.browIn * 14, X(0.05 - q * 0.008), Y(0.086 + q * 0.0115) - f.browOut * 8);
-  if (!p.bearded) drawMouth(g, f, p.lip ?? '#b5544a');
+  const lift = (f.browIn + f.browOut) / 2, fore = clamp(old * 0.42 + Math.max(0, lift, f.browIn * 0.8) * 0.55); // forehead lines bow with the brows
+  for (const q of [0, 1]) stroke(g, crease(fore * (0.8 - q * 0.25)), 3.2, X(-0.046 + q * 0.01), Y(0.081 + q * 0.012) - f.browOut * 8, X(0), Y(0.089 + q * 0.012) - f.browIn * 14, X(0.046 - q * 0.01), Y(0.081 + q * 0.012) - f.browOut * 8);
+  if (!p.bearded) drawMouth(g, f, p.lip ?? '#a84f45', !!p.lashes);
 }
 
-function drawMouth(g: G, f: Face, lip: string) {
-  const w = 80 * (1 + f.wide * 0.55), cy = Y(-0.098), cor = f.corner, op = f.open, cx = X(0) + f.mskew * 16, yl = cy - cor * 24 + f.mskew * 12, yr = cy - cor * 24 - f.mskew * 12, top = cy + cor * 16 - op * 34, bot = cy + cor * 26 + op * 128 + 5;
-  if (op < 0.06) {line(g, INK, 10, cx - w, yl, cx, cy + cor * 30, cx + w, yr); line(g, lip, 9, cx - w * 0.45, cy + cor * 12 + 20, cx, cy + cor * 14 + 28, cx + w * 0.45, cy + cor * 12 + 20); return;}
-  const m = new Path2D(); m.moveTo(cx - w, yl); m.bezierCurveTo(cx - w * 0.55, top, cx + w * 0.55, top, cx + w, yr); m.bezierCurveTo(cx + w * 0.8, bot, cx - w * 0.8, bot, cx - w, yl); g.fillStyle = '#4a1220'; g.fill(m); g.save(); g.clip(m);
-  const mt = (yl + yr) / 8 + top * 0.75, mb = (yl + yr) / 8 + bot * 0.75, h = mb - mt;
-  if (f.clench > 0.4) {g.fillStyle = '#fff3df'; g.fillRect(cx - w, mt - 20, w * 2, h + 40); g.strokeStyle = '#7a4a4a'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx - w, mt + h * 0.5); g.lineTo(cx + w, mt + h * 0.5); for (let i = -4; i <= 4; i++) {g.moveTo(cx + i * w * 0.23, mt - 20); g.lineTo(cx + i * w * 0.22, mb + 20);} g.stroke();}
-  else {g.fillStyle = '#c4504a'; g.beginPath(); g.ellipse(cx, mb + 2, w * 0.62, Math.max(4, h * 0.36), 0, 0, 7); g.fill(); if (cor > -0.3 || op > 0.5) {g.fillStyle = '#fff3df'; g.beginPath(); g.ellipse(cx, mt - 4, w * 0.8, 8 + h * 0.2, 0, 0, 7); g.fill();}}
-  g.restore(); g.strokeStyle = INK; g.lineWidth = 8; g.stroke(m); line(g, lip, 11, cx - w * 0.55, mb + 8, cx, mb + 18, cx + w * 0.55, mb + 8);
+function drawMouth(g: G, f: Face, lip: string, full = false) {
+  const w = 62 * (1 + f.wide * 0.5), cy = Y(-0.094), cor = f.corner, op = f.open, cx = X(0) + f.mskew * 14, yl = cy - cor * 19 + f.mskew * 10, yr = cy - cor * 19 - f.mskew * 10, ul = (full ? 17 : 12) * (1 - op * 0.25), ll = (full ? 24 : 20) * (1 - op * 0.2), up = cy + cor * 9 - op * 22, dn = cy + cor * 16 + op * 92;
+  const lipD = 'rgba(70,16,30,.35)';
+  // lips are a soft painted shape around the opening
+  g.fillStyle = lip; g.beginPath(); g.moveTo(cx - w, yl); g.bezierCurveTo(cx - w * 0.6, up - ul * 1.0, cx - w * 0.28, up - ul * 1.7, cx, up - ul * 0.95); g.bezierCurveTo(cx + w * 0.28, up - ul * 1.7, cx + w * 0.6, up - ul * 1.0, cx + w, yr); g.bezierCurveTo(cx + w * 0.62, dn + ll * 1.35, cx - w * 0.62, dn + ll * 1.35, cx - w, yl); g.fill(); g.save(); g.clip();
+  g.fillStyle = lipD; g.beginPath(); g.moveTo(cx - w, yl); g.quadraticCurveTo(cx, up + 6, cx + w, yr); g.lineTo(cx + w, up - 60); g.lineTo(cx - w, up - 60); g.fill(); glow(g, '255,200,180', 0.55, cx, dn + ll * 0.62, w * 0.5, 8); g.restore();
+  if (op < 0.06) {stroke(g, INK, 4.5, cx - w - 5, yl - 1, cx, up + cor * 7 + 5, cx + w + 5, yr - 1); return;}
+  const m = new Path2D(); m.moveTo(cx - w * 0.94, yl); m.bezierCurveTo(cx - w * 0.5, up, cx + w * 0.5, up, cx + w * 0.94, yr); m.bezierCurveTo(cx + w * 0.66, dn, cx - w * 0.66, dn, cx - w * 0.94, yl); g.fillStyle = '#3d0d1a'; g.fill(m); g.save(); g.clip(m);
+  const mt = (yl + yr) / 8 + up * 0.75, mb = (yl + yr) / 8 + dn * 0.75, h = mb - mt;
+  if (f.clench > 0.4) {g.fillStyle = '#f6e8d6'; g.fillRect(cx - w, mt - 20, w * 2, h + 40); g.strokeStyle = 'rgba(110,60,60,.55)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(cx - w, mt + h * 0.5); g.lineTo(cx + w, mt + h * 0.5); for (let i = -3; i <= 3; i++) {g.moveTo(cx + i * w * 0.27, mt - 20); g.lineTo(cx + i * w * 0.26, mb + 20);} g.stroke();}
+  else {glow(g, '200,84,78', 0.95, cx, mb + 4, w * 0.7, Math.max(5, h * 0.42)); if (cor > -0.3 || op > 0.5) {g.fillStyle = '#f6e8d6'; g.beginPath(); g.ellipse(cx, mt - 3, w * 0.74, 6 + h * 0.17, 0, 0, 7); g.fill();}}
+  g.restore(); g.strokeStyle = INK; g.lineWidth = 4.5; g.stroke(m);
 }
-export function drawBeard(g: G, col: string, dark: string, f0: Face) {
-  const f = merged(f0); g.globalAlpha = 1; g.fillStyle = col; g.fillRect(0, 0, S, S); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = dark;
-  for (let i = 0; i < 60; i++) {const x = -0.12 + (i / 59) * 0.24, j = Math.sin(i * 12.9) * 0.5 + 0.5; g.lineWidth = 3 + j * 6; g.globalAlpha = 0.35 + j * 0.5; g.beginPath(); g.moveTo(X(x), Y(-0.075 - j * 0.05)); g.quadraticCurveTo(X(x * 0.95), Y(-0.15), X(x * 0.7), Y(-0.19 - j * 0.05)); g.stroke();}
-  for (const s of [-1, 1]) for (let i = 0; i < 7; i++) {g.globalAlpha = 0.6; g.lineWidth = 4; const x = 0.004 + i * 0.0075; g.beginPath(); g.moveTo(X(s * x), Y(-0.05 - i * 0.002)); g.quadraticCurveTo(X(s * (x + 0.006)), Y(-0.062 - i * 0.002), X(s * (x + 0.013)), Y(-0.074 - i * 0.002)); g.stroke();}
-  g.globalAlpha = 1; drawMouth(g, f, '#b5544a');
-}
+/** only the mouth: the beard itself is shaded on the model */
+export function drawBeard(g: G, f0: Face, lip = '#a84f45') {g.globalAlpha = 1; g.clearRect(0, 0, S, S); g.lineCap = g.lineJoin = 'round'; drawMouth(g, merged(f0), lip);}
 /** how far the jaw drops and the moustache lifts, in head units */
 export const jaw = (f0: Face) => {const f = merged(f0); return {drop: f.open * 0.026, lift: f.corner * 0.007};};
