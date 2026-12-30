@@ -5,6 +5,7 @@ import {Move} from './Move';
 import {Faces, facesDur} from './Faces';
 import {Thief} from './Thief';
 import {Short} from './Short';
+import {Pebble, pebbleDur} from './Pebble';
 import {Cast, castFrames} from './Cast';
 import sh from './short.json';
 import td from './thief.json';
@@ -18,6 +19,7 @@ export const Root: React.FC = () => (
     <Composition id="Faces" component={Faces} {...size} durationInFrames={Math.round(facesDur * 24)} />
     <Composition id="Thief" component={Thief} {...size} durationInFrames={Math.round(td.dur * 24)} />
     <Composition id="Short" component={Short} {...size} durationInFrames={Math.round(sh.dur * 24)} />
+    <Composition id="Pebble" component={Pebble} {...size} durationInFrames={Math.round(pebbleDur * 24)} />
     <Composition id="Cast" component={Cast} width={900} height={1000} fps={24} durationInFrames={castFrames} />
   </>
 );
