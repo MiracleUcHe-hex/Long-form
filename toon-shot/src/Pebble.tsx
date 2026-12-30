@@ -45,8 +45,8 @@ function camAt(s: number, k: number): Cam {
   let yaw = 0; if (WHIPS.includes(k + 1)) yaw -= 1.2 * cl((t - (L - WHIP)) / WHIP) ** 3; if (WHIPS.includes(k)) yaw += 1.2 * cl(1 - t / WHIP) ** 3;
   c.t.sub(c.p).applyAxisAngle(v(0, 1, 0), yaw).add(c.p); return c;
 }
-const MICAH: Look = {robe: '#e0a63c', tunic: '#fbe9c4', sash: '#2f7f7a', skin: '#b87446', palm: '#dda274', beard: '#2b1712', hair: '#2b1712', band: '#2f8f8a', vneck: true, open: false, detail: 2, old: 0.3, skull: 'lean', len: 0.35, fat: 0.94};
-const TOBIAS: Look = {robe: '#3f73a8', tunic: '#fbe9c4', sash: '#c8402f', skin: '#b87446', palm: '#dda274', beard: '#5a2f1c', turban: '#c8402f', turban2: '#f3d9a8', detail: 2, old: 0.25, skull: 'heavy', len: 1.1, fat: 1.2, size: 1.04};
+export const MICAH: Look = {robe: '#e0a63c', tunic: '#fbe9c4', sash: '#2f7f7a', skin: '#b87446', palm: '#dda274', beard: '#2b1712', hair: '#2b1712', band: '#2f8f8a', vneck: true, open: false, detail: 2, old: 0.3, skull: 'lean', len: 0.35, fat: 0.94};
+export const TOBIAS: Look = {robe: '#3f73a8', tunic: '#fbe9c4', sash: '#c8402f', skin: '#b87446', palm: '#dda274', beard: '#5a2f1c', turban: '#c8402f', turban2: '#f3d9a8', detail: 2, old: 0.25, skull: 'heavy', len: 1.1, fat: 1.2, size: 1.04};
 const PIN = v(-0.027, 0.106, 0.074); // where a pebble sits between finger and thumb
 const PINCH: HandPose = {c: [0.60, 0.68, 0.45, 0.35], spread: 0.15, thumb: 0.8}, dn = v(0, -1, 0), REST = {lh: v(0.24, 0.84, 0.1), rh: v(-0.24, 0.84, 0.1)};
 

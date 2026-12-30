@@ -9,7 +9,7 @@ export const browserExecutable = process.env.CHROME ?? (fs.existsSync(sys) ? (fs
 export const chromiumOptions = {gl: process.env.GL ?? 'swangle'};
 export const timeoutInMilliseconds = 240000;
 export async function open(inputProps) {
-  const serveUrl = await bundle({entryPoint: path.join(root, 'src/index.ts'), publicDir: path.join(root, 'public'), outDir: path.join(root, 'build')});
+  const serveUrl = await bundle({entryPoint: path.join(root, 'src/index.ts'), publicDir: path.join(root, 'public'), outDir: process.env.BUILD ?? path.join(root, 'build')});
   const composition = await selectComposition({serveUrl, id: process.env.COMP ?? 'Shot', inputProps, browserExecutable, chromiumOptions, timeoutInMilliseconds});
   return {serveUrl, composition, inputProps, browserExecutable, chromiumOptions, timeoutInMilliseconds};
 }

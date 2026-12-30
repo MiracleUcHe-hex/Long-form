@@ -6,6 +6,7 @@ import {Faces, facesDur} from './Faces';
 import {Thief} from './Thief';
 import {Short} from './Short';
 import {Pebble, pebbleDur} from './Pebble';
+import {Avatar, Banner} from './Brand';
 import {Cast, castFrames} from './Cast';
 import sh from './short.json';
 import td from './thief.json';
@@ -21,5 +22,7 @@ export const Root: React.FC = () => (
     <Composition id="Short" component={Short} {...size} durationInFrames={Math.round(sh.dur * 24)} />
     <Composition id="Pebble" component={Pebble} {...size} durationInFrames={Math.round(pebbleDur * 24)} />
     <Composition id="Cast" component={Cast} width={900} height={1000} fps={24} durationInFrames={castFrames} />
+    <Composition id="Avatar" component={Avatar} width={1080} height={1080} fps={24} durationInFrames={1} />
+    <Composition id="Banner" component={Banner} width={1640} height={924} fps={24} durationInFrames={2} />
   </>
 );
