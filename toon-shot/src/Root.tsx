@@ -3,6 +3,8 @@ import {Composition} from 'remotion';
 import {Shot} from './Shot';
 import {Move} from './Move';
 import {Faces, facesDur} from './Faces';
+import {Thief} from './Thief';
+import td from './thief.json';
 import timing from './timing.json';
 import mv from './move.json';
 const size = {width: 1080, height: 1920, fps: 24};
@@ -11,5 +13,6 @@ export const Root: React.FC = () => (
     <Composition id="Shot" component={Shot} {...size} durationInFrames={Math.round(timing.dur * 24)} />
     <Composition id="Move" component={Move} {...size} durationInFrames={Math.round(mv.dur * 24)} />
     <Composition id="Faces" component={Faces} {...size} durationInFrames={Math.round(facesDur * 24)} />
+    <Composition id="Thief" component={Thief} {...size} durationInFrames={Math.round(td.dur * 24)} />
   </>
 );

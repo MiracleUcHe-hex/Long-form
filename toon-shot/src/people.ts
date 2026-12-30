@@ -28,7 +28,9 @@ const hoodSDF: F = (x, y, z) => {
   const o = smin(0.09, ell([0, 0.05, -0.03], [0.155, 0.19, 0.165]), cap([0, 0.17, -0.08], [0, 0.2, -0.17], 0.07, 0.03), cap([0, -0.22, -0.02], [0, -0.1, -0.02], 0.2, 0.13));
   return Math.max(o(x, y, z), -ell([0, 0.0, 0.13], [0.098, 0.135, 0.13])(x, y, z));
 };
-export type Look = {robe: string; tunic: string; sash: string; skin: string; palm?: string; beard?: string; beardDark?: string; turban?: string; turban2?: string; hood?: string; open?: boolean; fat?: number; detail?: number; brow?: string; lashes?: boolean; old?: number};
+const hairSDF: F = (x, y, z) => Math.max(smin(0.04, ell([0, 0.062, -0.026], [0.130, 0.128, 0.140]), ell([0, -0.02, -0.055], [0.117, 0.1, 0.092]))(x, y, z) + 0.0045 * Math.sin(x * 75 + 1) * Math.sin(y * 70) * Math.sin(z * 75 + 2), -smin(0.03, ell([0, -0.01, 0.12], [0.094, 0.098, 0.12]), ell([0, -0.13, 0.04], [0.2, 0.1, 0.09]))(x, y, z));
+const bandSDF: F = (x, y0, z) => {const y = y0 - 0.082 + 0.12 * z, r = Math.hypot(x / 0.95, z + 0.022) - 0.133; return Math.hypot(r * 0.9, y * 0.72) - 0.0145 + 0.002 * Math.sin(Math.atan2(x, z) * 22 + y * 90);};
+export type Look = {hair?: string; band?: string; size?: number; big?: number; robe: string; tunic: string; sash: string; skin: string; palm?: string; beard?: string; beardDark?: string; turban?: string; turban2?: string; hood?: string; open?: boolean; fat?: number; detail?: number; brow?: string; lashes?: boolean; old?: number};
 export type Pose = {lh: THREE.Vector3; rh: THREE.Vector3; lDir?: THREE.Vector3; rDir?: THREE.Vector3; lPalm?: THREE.Vector3; rPalm?: THREE.Vector3; lHand?: HandPose; rHand?: HandPose; head?: [number, number, number]; lean?: number; twist?: number; gait?: Gait; face?: Face};
 const HS = 1.12;
 const basis = (dir: THREE.Vector3, palm: THREE.Vector3) => {const y = dir.clone().normalize(), z = palm.clone().addScaledVector(y, -palm.dot(y)).normalize(); return new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z);};
@@ -52,10 +54,13 @@ export class Person {
       const mk = () => {const c = document.createElement('canvas'); c.width = c.height = 1024; const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return [c.getContext('2d')!, t] as const;}; const [a, ta] = mk(), [b, tb] = mk(); this.fc = [a, b, ta, tb]; hm = toonMaterial(ta); bm = toonMaterial(tb);
     }
     this.head.position.set(0, 1.62, 0.015); this.head.scale.setScalar(1.16);
-    this.head.add(single(once('head' + hr, () => meshSDF(faceSDF, [-0.15, -0.24, -0.16], [0.15, 0.19, 0.18], hr)), hm, K.face, look.skin, look.beard ?? '#2a1420'));
+    this.head.add(single(once('head' + hr, () => meshSDF(faceSDF, [-0.15, -0.24, -0.16], [0.15, 0.19, 0.18], hr)), hm, K.face, look.skin, look.hair ?? look.beard ?? '#2a1420'));
     if (look.beard) {this.beard = single(once('beard' + hr, () => meshSDF(beardSDF, [-0.14, -0.29, -0.06], [0.14, 0.06, 0.16], hr)), bm, K.face, look.beard); this.head.add(this.beard);}
     if (look.turban) this.head.add(single(once('turban' + hr, () => meshSDF(turbanSDF, [-0.18, -0.07, -0.2], [0.18, 0.33, 0.17], hr)), mat, K.turban, look.turban, look.turban2 ?? look.turban));
     if (look.hood) this.head.add(single(once('hood', () => meshSDF(hoodSDF, [-0.26, -0.46, -0.28], [0.26, 0.28, 0.22], 0.013)), mat, K.cloth, look.hood));
+    if (look.hair && !look.turban && !look.hood) this.head.add(single(once('hair' + hr, () => meshSDF(hairSDF, [-0.16, -0.16, -0.19], [0.16, 0.22, 0.15], hr)), mat, K.plain, look.hair));
+    if (look.band) this.head.add(single(once('band', () => meshSDF((x, y, z) => bandSDF(x, y, z) , [-0.17, 0.03, -0.19], [0.17, 0.14, 0.15], 0.006)), mat, K.plain, look.band));
+    this.arms.forEach((a) => a.blend(this.ids[0])); if (look.big) this.head.scale.multiplyScalar(look.big); if (look.size) this.g.scale.setScalar(look.size);
     this.up.add(this.head); this.g.add(this.up);
   }
   private swap(m: THREE.Mesh, geo: THREE.BufferGeometry, kind: number, c: string, c2: string, id: number) {m.geometry.dispose(); m.geometry = new Batch().add(geo, null, kind, c, c2, id).mesh(m.material as THREE.Material).geometry;}
@@ -89,7 +94,7 @@ export class Person {
       const s = i ? -1 : 1, S = v3(s * 0.16 * fat, 1.35, 0), d = w.clone().sub(S), L = Math.min(d.length(), 0.575); d.setLength(L);
       const W = S.clone().add(d), h = Math.sqrt(Math.max(0.0004, 0.29 ** 2 - (L / 2) ** 2)), pole = v3(s * 0.42, -0.9, -0.3), u = d.clone().normalize(); if (Math.abs(u.y) > 0.8) pole.set(s * 0.5, 0, -0.9); pole.addScaledVector(u, -pole.dot(u)).normalize();
       const E = S.clone().addScaledVector(d, 0.5).addScaledVector(pole, h), fd = W.clone().sub(E).normalize();
-      this.arms[i].set([S.clone().add(v3(-s * 0.05, 0.0, 0)), S.clone().lerp(E, 0.55), E, E.clone().lerp(W, 0.5), W.clone().addScaledVector(fd, -0.045)], [0.080, 0.076, 0.070, 0.070, 0.084]);
+      this.arms[i].set([S.clone().add(v3(-s * 0.06, 0.035, 0)), S.clone().lerp(E, 0.5), E, E.clone().lerp(W, 0.5), W.clone().addScaledVector(fd, -0.045)], [0.066, 0.079, 0.070, 0.070, 0.084]);
       this.cuffs[i].set([E.clone().lerp(W, 0.6), W.clone().addScaledVector(fd, -0.04), W.clone().addScaledVector(fd, -0.012)], [0.05, 0.060, 0.043]);
       this.finger(i, (i ? p.rHand : p.lHand) ?? HAND.relaxed); const H = this.hands[i]; H.position.copy(W); H.scale.setScalar(HS); H.quaternion.setFromRotationMatrix(basis((i ? p.rDir : p.lDir) ?? fd, (i ? p.rPalm : p.lPalm) ?? v3(-s, 0, -0.25)));
     });

@@ -91,6 +91,8 @@ export class Tube {
   constructor(mat: THREE.Material, kind: number, col: string, col2 = col) {
     const g = new THREE.PlaneGeometry(1, 1, this.S, this.R); this.mesh = single(g, mat, kind, col, col2);
   }
+  /** ink id drifts away from the robe's along the sleeve, so no line is drawn where the arm leaves the shoulder */
+  blend(id: number) {const T = this.mesh.geometry.attributes.aTag as THREE.BufferAttribute; for (let i = 0; i < T.count; i++) T.setY(i, id + Math.floor(i / (this.S + 1)) * 0.0015); T.needsUpdate = true;}
   set(pts: THREE.Vector3[], rad: number[]) {
     const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), P = this.mesh.geometry.attributes.position as THREE.BufferAttribute, N = this.mesh.geometry.attributes.normal as THREE.BufferAttribute, L = this.mesh.geometry.attributes.aLoc as THREE.BufferAttribute;
     const nrm = new THREE.Vector3(0, 0, 1), t = new THREE.Vector3(), b = new THREE.Vector3(), o = new THREE.Vector3(), v = new THREE.Vector3(); let q = 0;

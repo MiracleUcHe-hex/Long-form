@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 THREE.ColorManagement.enabled = false;
 
-export const K = {plain: 0, adobe: 1, stone: 2, ground: 3, wood: 4, trunk: 5, leaf: 6, cloth: 7, face: 8, window: 9, water: 10, stripes: 11, fire: 12, turban: 13, hand: 14};
+export const K = {plain: 0, adobe: 1, stone: 2, ground: 3, wood: 4, trunk: 5, leaf: 6, cloth: 7, face: 8, window: 9, water: 10, stripes: 11, fire: 12, turban: 13, hand: 14, pave: 15};
 
 export const NOISE = /* glsl */ `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -25,6 +25,7 @@ export const shared: Record<string, {value: any}> = {
   uLampPos: {value: new THREE.Vector3(0, -99, 0)},
   uLampR: {value: 3.7},
   uCam: {value: new THREE.Vector3()},
+  uMoon: {value: new THREE.Vector2(-0.42, 0.36)},
 };
 
 const vert = /* glsl */ `
@@ -97,6 +98,11 @@ void main(){
  } else if(k==14){ // hand: paler palm with drawn creases
   float pf=smoothstep(.15,.3,vLN.z); c=mix(c,vC2,pf); float px=vLoc.x,py=vLoc.y; float on=step(abs(px),.034)*step(.5,vLN.z)*step(vLoc.z,.03);
   float cr=min(min(abs(py-.078-px*.25+px*px*4.),abs(py-.062+px*.30+px*px*5.)),abs(length(vec2(px+.040,py-.022))-.036)); c=mix(c,c*vec3(.62,.45,.50),on*(1.-smoothstep(.0009,.0017,cr))*step(.004,py));
+ } else if(k==15){ // irregular flagstones
+  vec2 q=vW.xz*1.35+(vec2(vn(vW.xz*2.),vn(vW.xz*2.+9.))-.5)*.22, ip=floor(q), fp=fract(q), bi=vec2(0.); float m1=9.,m2=9.; vec2 mr=vec2(0.);
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j)),o=vec2(h21(ip+g),h21(ip+g+37.))*.72+.14,rr=g+o-fp;float dd=dot(rr,rr);if(dd<m1){m1=dd;mr=rr;bi=ip+g;}}
+  for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=vec2(float(i),float(j)),o=vec2(h21(ip+g),h21(ip+g+37.))*.72+.14,rr=g+o-fp;if(dot(mr-rr,mr-rr)>.0001)m2=min(m2,dot(.5*(mr+rr),normalize(rr-mr)));}
+  float hh=h21(bi+5.); c=mix(vC,vC2,step(.62,hh)*.75); c*=mix(.90,1.05,fract(hh*7.)); c*=mix(.93,1.03,smoothstep(.46,.5,fbm(vW.xz*2.3+hh*9.))); float fw=fwidth(m2)*.8; float ln=1.-smoothstep(.030-fw,.036+fw,m2); c=mix(c,vC2*vec3(.52,.40,.46),ln*mix(.35,.9,fine)); c*=mix(1.,1.07,(1.-ln)*(1.-smoothstep(.055,.065,m2))*step(.5,hh));
  } else { c*=mix(.90,1.04,smoothstep(.45,.49,n1)); }
 
  // two hard tones with a brushed edge; shadows tint to plum, never grey
@@ -133,7 +139,7 @@ export function toonMaterial(map?: THREE.Texture) {
 const quadVert = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
 
 const inkFrag = /* glsl */ `
-varying vec2 vUv; uniform sampler2D tC,tN,tD; uniform vec2 uPx; uniform mat4 uIPV; uniform vec3 uCam,uLampPos; uniform vec2 uLampS; uniform float uNear,uFar,uNight,uTime,uInk;
+varying vec2 vUv; uniform sampler2D tC,tN,tD; uniform vec2 uPx,uMoon; uniform mat4 uIPV; uniform vec3 uCam,uLampPos; uniform vec2 uLampS; uniform float uNear,uFar,uNight,uTime,uInk;
 ${NOISE}
 float lin(vec2 u){float z=texture2D(tD,u).x*2.-1.;return 2.*uNear*uFar/(uFar+uNear-z*(uFar-uNear));}
 float blob(vec2 p,vec2 c,float r){return length((p-c)*vec2(1.,1.15))-r;}
@@ -152,7 +158,7 @@ vec3 sky(vec3 d){
  day=mix(day,cd,in1);
  vec2 g=p*70.; vec2 id=floor(g); float s=h21(id); float sd=length(fract(g)-.5-(vec2(h21(id+3.),h21(id+8.))-.5)*.6);
  ngt+=step(.90,s)*smoothstep(.12*fract(s*77.)+.05,.0,sd)*(.6+.4*sin(uTime*3.+s*90.))*smoothstep(.02,.3,el);
- vec2 m=p-vec2(-.42,.36); float md=length(m); ngt+=vec3(.16,.20,.34)*(smoothstep(.62,.60,md+w*.3)*.35+smoothstep(.40,.38,md+w*.3)*.35+smoothstep(.24,.22,md)*.4);
+ vec2 m=p-uMoon; float md=length(m); ngt+=vec3(.16,.20,.34)*(smoothstep(.62,.60,md+w*.3)*.35+smoothstep(.40,.38,md+w*.3)*.35+smoothstep(.24,.22,md)*.4);
  ngt=mix(ngt,cn,in1*.92); float moon=smoothstep(.112,.108,md); ngt=mix(ngt,vec3(1.,.97,.86)*mix(.93,1.,step(.5,vn(m*28.))),moon);
  return mix(day,ngt,uNight);
 }
@@ -203,7 +209,7 @@ export class ToonPipeline {
     this.rt.depthTexture = new THREE.DepthTexture(W, H, THREE.FloatType);
     this.ink = new THREE.WebGLRenderTarget(W, H, {depthBuffer: false});
     const px = new THREE.Vector2(1 / W, 1 / H), u = (o: any) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, {value: v}]));
-    this.mInk = new THREE.ShaderMaterial({vertexShader: quadVert, fragmentShader: inkFrag, depthTest: false, uniforms: {...u({tC: this.rt.textures[0], tN: this.rt.textures[1], tD: this.rt.depthTexture, uPx: px, uIPV: new THREE.Matrix4(), uLampS: new THREE.Vector2(-9, 0), uNear: .1, uFar: 200, uInk: 2.1 * ss}), uCam: shared.uCam, uNight: shared.uNight, uTime: shared.uTime, uLampPos: shared.uLampPos}});
+    this.mInk = new THREE.ShaderMaterial({vertexShader: quadVert, fragmentShader: inkFrag, depthTest: false, uniforms: {...u({tC: this.rt.textures[0], tN: this.rt.textures[1], tD: this.rt.depthTexture, uPx: px, uIPV: new THREE.Matrix4(), uLampS: new THREE.Vector2(-9, 0), uNear: .1, uFar: 200, uInk: 2.1 * ss}), uCam: shared.uCam, uMoon: shared.uMoon, uNight: shared.uNight, uTime: shared.uTime, uLampPos: shared.uLampPos}});
     this.mOut = new THREE.ShaderMaterial({vertexShader: quadVert, fragmentShader: outFrag, depthTest: false, uniforms: {...u({tC: this.ink.texture, tN: this.rt.textures[1], uMove: new THREE.Vector3(), tD: this.rt.depthTexture, uPx: px, uIPV: new THREE.Matrix4(), uPrev: new THREE.Matrix4(), uBlur: .8}), uNight: shared.uNight, uTime: shared.uTime}});
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mInk); this.quad.frustumCulled = false; this.qs.add(this.quad);
   }
